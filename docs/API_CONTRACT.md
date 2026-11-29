@@ -130,6 +130,7 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 | 按口令查课堂 | GET | `/api/classroom/byCode` | M2 | ⬜ 待开发 |
 | 签到 | POST | `/api/checkin` | M1 | ⬜ 待开发 |
 | 签到列表 | GET | `/api/checkin/list` | M1 | ⬜ 待开发 |
+| 我的签到记录 | GET | `/api/checkin/my` | M1 | ✅ 已实现 |
 | 发布题目 | POST | `/api/exercise` | M2 | ⬜ 待开发 |
 | 题目列表 | GET | `/api/exercise/list` | M2 | ⬜ 待开发 |
 | 提交答案 | POST | `/api/answer` | M4 | ⬜ 待开发 |
@@ -353,6 +354,32 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
       "classroomId": 1,
       "studentId": 2,
       "studentName": "张三",
+      "createTime": "2026-11-19 18:30:00"
+    }
+  ]
+}
+```
+
+---
+
+### 4.7.1 我的签到记录（M1）
+
+`GET /api/checkin/my?studentId=2`
+
+- 学生签到页从当前登录用户的 `userId` 获取 `studentId`。
+- 按签到时间倒序返回。同一秒的记录按签到 ID 倒序排列。
+- 没有签到记录时，`data` 返回空数组。课堂不存在时，`classroomName` 为 `null`。
+
+**返回**
+
+```json
+{
+  "code": 200,
+  "msg": "成功",
+  "data": [
+    {
+      "classroomId": 1,
+      "classroomName": "软件工程",
       "createTime": "2026-11-19 18:30:00"
     }
   ]

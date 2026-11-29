@@ -12,7 +12,7 @@
   <div class="brand">移动互动课堂</div>
   <div class="links">
     <a href="/student/" class="active">签到</a>
-    <a href="/student/answer.html">答题</a>
+    <a id="answerNavLink" href="/student/answer.html">答题</a>
     <span class="user" id="userName"></span>
     <a href="javascript:logout()">退出</a>
   </div>
@@ -21,7 +21,7 @@
 <div class="container">
   <h1 class="page-title">签到</h1>
 
-  <form id="joinForm" class="card">
+  <form id="joinForm" class="card" novalidate>
     <div class="form-row">
       <label for="classroomCode">课堂口令</label>
       <input
@@ -34,9 +34,25 @@
     </div>
 
     <button id="joinButton" type="submit" class="btn btn-primary">签到</button>
-    <p id="checkinMessage" role="status"></p>
+    <p id="checkinMessage" class="notice" role="status" hidden></p>
     <a id="answerLink" href="/student/answer.html" hidden>去答题</a>
   </form>
+
+  <section id="checkinHistory" class="card" aria-labelledby="historyTitle" tabindex="-1">
+    <h2 id="historyTitle">我的签到记录</h2>
+    <p id="historyStatus" class="notice" role="status">正在加载签到记录…</p>
+    <p id="chooseClassroomTip" class="notice" hidden>请选择要继续答题的课堂。</p>
+    <table id="historyTable" class="table" aria-labelledby="historyTitle" hidden>
+      <thead>
+        <tr>
+          <th scope="col">课堂名称</th>
+          <th scope="col">签到时间</th>
+          <th scope="col">操作</th>
+        </tr>
+      </thead>
+      <tbody id="historyRows"></tbody>
+    </table>
+  </section>
 </div>
 
 <script src="/js/common.js"></script>
@@ -50,19 +66,96 @@
     const input = document.getElementById('classroomCode');
     const button = document.getElementById('joinButton');
     const message = document.getElementById('checkinMessage');
+    const answerNavLink = document.getElementById('answerNavLink');
     const answerLink = document.getElementById('answerLink');
+    const historySection = document.getElementById('checkinHistory');
+    const historyStatus = document.getElementById('historyStatus');
+    const chooseClassroomTip = document.getElementById('chooseClassroomTip');
+    const historyTable = document.getElementById('historyTable');
+    const historyRows = document.getElementById('historyRows');
+    let historyRequestId = 0;
+
+    function showCheckinMessage(text, style) {
+      message.className = 'notice ' + style;
+      message.textContent = text;
+      message.hidden = false;
+    }
+
+    function setCurrentClassroom(classroomId, classroomName, classroomCode) {
+      localStorage.setItem('classroomId', classroomId);
+      localStorage.setItem('classroomName', classroomName);
+      if (classroomCode) {
+        localStorage.setItem('classroomCode', classroomCode);
+      } else {
+        localStorage.removeItem('classroomCode');
+      }
+    }
+
+    async function loadCheckinHistory() {
+      const requestId = ++historyRequestId;
+      const response = await myFetch('/api/checkin/my?studentId=' + user.userId);
+      if (requestId !== historyRequestId) {
+        return;
+      }
+
+      if (response.code !== 200) {
+        historyTable.hidden = true;
+        chooseClassroomTip.hidden = true;
+        historyStatus.classList.add('notice-error');
+        historyStatus.textContent = response.msg || '签到记录加载失败';
+        historyStatus.hidden = false;
+        return;
+      }
+
+      const records = response.data;
+      const availableClassrooms = [];
+      const rows = document.createDocumentFragment();
+      for (const record of records) {
+        const row = document.createElement('tr');
+        row.insertCell().textContent = record.classroomName ?? ('课堂 #' + record.classroomId);
+        row.insertCell().textContent = record.createTime;
+        const actions = row.insertCell();
+        if (record.classroomName === null) {
+          actions.textContent = '课堂不可用';
+        } else {
+          availableClassrooms.push(record);
+          const continueButton = document.createElement('button');
+          continueButton.type = 'button';
+          continueButton.className = 'btn';
+          continueButton.textContent = '继续答题';
+          continueButton.addEventListener('click', function () {
+            setCurrentClassroom(record.classroomId, record.classroomName);
+            location.assign(answerNavLink.href);
+          });
+          actions.appendChild(continueButton);
+        }
+        rows.appendChild(row);
+      }
+
+      if (availableClassrooms.length === 1 && !localStorage.getItem('classroomId')) {
+        const classroom = availableClassrooms[0];
+        setCurrentClassroom(classroom.classroomId, classroom.classroomName);
+      }
+
+      historyRows.replaceChildren(rows);
+      historyTable.hidden = records.length === 0;
+      chooseClassroomTip.hidden = availableClassrooms.length < 2 || Boolean(localStorage.getItem('classroomId'));
+      historyStatus.classList.remove('notice-error');
+      historyStatus.textContent = '暂无签到记录';
+      historyStatus.hidden = records.length > 0;
+    }
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
 
       const code = input.value.trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) {
-        message.textContent = '请输入 6 位字母或数字组成的课堂口令';
+        showCheckinMessage('请输入 6 位字母或数字组成的课堂口令', 'notice-error');
         return;
       }
 
       button.disabled = true;
-      message.textContent = '';
+      message.hidden = true;
 
       try {
         // 先用口令查课，拿到课堂 ID。
@@ -70,6 +163,7 @@
           '/api/classroom/byCode?code=' + encodeURIComponent(code)
         );
         if (lookup.code !== 200) {
+          showCheckinMessage(lookup.msg || '查询课堂失败', 'notice-error');
           return;
         }
 
@@ -80,18 +174,35 @@
           studentId: user.userId
         });
         if (checkin.code !== 200) {
+          showCheckinMessage(checkin.msg || '签到失败', 'notice-error');
           return;
         }
 
         // 签到成功后，保存答题页需要的课堂信息。
-        localStorage.setItem('classroomId', classroom.id);
-        localStorage.setItem('classroomCode', classroom.code);
-        localStorage.setItem('classroomName', classroom.name);
+        setCurrentClassroom(classroom.id, classroom.name, classroom.code);
 
-        message.textContent = '签到成功：' + classroom.name;
+        showCheckinMessage('签到成功：' + classroom.name, 'notice-ok');
         answerLink.hidden = false;
+        loadCheckinHistory();
       } finally {
         button.disabled = false;
+      }
+    });
+
+    const initialHistoryLoad = loadCheckinHistory();
+    answerNavLink.addEventListener('click', async function (event) {
+      if (localStorage.getItem('classroomId')) {
+        return;
+      }
+      event.preventDefault();
+      await initialHistoryLoad;
+
+      if (localStorage.getItem('classroomId')) {
+        location.assign(answerNavLink.href);
+      } else if (historyTable.hidden && !historyStatus.classList.contains('notice-error')) {
+        input.focus();
+      } else {
+        historySection.focus();
       }
     });
   }
