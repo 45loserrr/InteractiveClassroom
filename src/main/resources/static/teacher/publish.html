@@ -60,6 +60,53 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+    /* 题库管理区域 */
+    .bank-filter {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .bank-filter .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .bank-filter .field label {
+      font-size: 13px;
+      color: #555;
+    }
+    .bank-filter .input {
+      width: 200px;
+    }
+    .bank-row {
+      cursor: pointer;
+    }
+    .bank-row.picked {
+      background: #eef5ff;
+    }
+    .bank-title-cell {
+      min-width: 120px;
+      max-width: 300px;
+      word-break: break-all;
+    }
+    .answer-cell {
+      font-weight: bold;
+      color: #1a7f37;
+      text-align: center;
+    }
+    .copy-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #ddd;
+    }
+    .copy-bar .input {
+      width: 240px;
+    }
   </style>
 </head>
 <body>
@@ -69,7 +116,7 @@
   <div class="links">
     <a href="/teacher/">建课</a>
     <a href="/teacher/publish.html" class="active">发题</a>
-    <a href="/screen/" target="_blank">大屏</a>
+    <a href="/screen/" id="screenLink" target="_blank">大屏</a>
     <a href="/report/">数据导出</a>
     <span class="user" id="userName"></span>
     <a href="javascript:logout()">退出</a>
@@ -159,6 +206,51 @@
     </table>
     <p class="muted" id="emptyTip" style="margin-top: 10px;">正在加载…</p>
   </div>
+
+  <div class="card" id="bankCard">
+    <h2>题库管理</h2>
+    <p class="muted">这里能看到你所有课堂的题目（包括答案）。勾一道题，可以复制到另一节课，答案会原样带过去。</p>
+
+    <div class="bank-filter" style="margin-top: 12px;">
+      <div class="field">
+        <label for="bankClassroom">课堂</label>
+        <select class="input" id="bankClassroom" onchange="loadBank()">
+          <option value="">全部课堂</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="bankKeyword">题干关键词</label>
+        <input class="input" id="bankKeyword" type="text" maxlength="50" placeholder="例如：端口"
+               onkeydown="if(event.key==='Enter'){loadBank();}">
+      </div>
+      <button class="btn btn-primary" id="bankSearchBtn" onclick="loadBank()">查询</button>
+      <button class="btn" onclick="resetBankFilter()">重置</button>
+    </div>
+
+    <table class="table" style="margin-top: 14px;">
+      <thead>
+      <tr>
+        <th style="width: 44px;">选</th>
+        <th style="width: 44px;">#</th>
+        <th style="width: 110px;">课堂</th>
+        <th>题干</th>
+        <th style="width: 190px;">选项</th>
+        <th style="width: 56px;">答案</th>
+      </tr>
+      </thead>
+      <tbody id="bankBody"></tbody>
+    </table>
+    <p class="muted" id="bankEmptyTip" style="margin-top: 10px;">正在加载…</p>
+
+    <div class="copy-bar">
+      <span>把勾选的题复制到：</span>
+      <select class="input" id="copyTarget">
+        <option value="">选一节课</option>
+      </select>
+      <button class="btn btn-primary" id="copyBtn" onclick="copyExercise()">复制这道题</button>
+    </div>
+    <div class="notice notice-ok" id="copyResultTip" style="display: none; margin-top: 12px;"></div>
+  </div>
 </div>
 
 <script src="/js/common.js"></script>
@@ -173,11 +265,18 @@
   var publishBtn = document.getElementById('publishBtn');
   var publishing = false;
 
+  // 题库相关状态
+  var allClassrooms = [];
+  var bankRows = [];
+  var pickedExerciseId = 0;
+  var copying = false;
+
   init();
 
   async function init() {
     // 先加载课堂下拉框，再按当前选中课堂加载题目
     await loadClassrooms();
+    await loadBank();
   }
 
   async function loadClassrooms() {
@@ -187,6 +286,7 @@
     }
 
     var rows = res.data || [];
+    allClassrooms = rows;
     var select = document.getElementById('classroomSelect');
     var tip = document.getElementById('noClassroomTip');
 
@@ -196,6 +296,7 @@
       tip.style.display = 'block';
       publishBtn.disabled = true;
       document.getElementById('emptyTip').innerText = '还没有课堂，先建课。';
+      document.getElementById('bankEmptyTip').innerText = '还没有课堂，先建课。';
       return;
     }
 
@@ -231,6 +332,10 @@
     selectedClassroomId = picked;
     localStorage.setItem('classroomId', picked);
 
+    buildBankClassroomSelect(rows);
+    buildCopyTargetSelect(rows);
+    updateScreenLink();
+
     await loadExercises();
   }
 
@@ -241,7 +346,18 @@
       localStorage.setItem('classroomId', selectedClassroomId);
     }
     document.getElementById('publishTip').style.display = 'none';
+    updateScreenLink();
     loadExercises();
+  }
+
+  // 大屏链接带上当前课堂 id，避免大屏读到上一节课的 localStorage
+  function updateScreenLink() {
+    var link = document.getElementById('screenLink');
+    if (selectedClassroomId) {
+      link.href = '/screen/?classroomId=' + selectedClassroomId;
+    } else {
+      link.href = '/screen/';
+    }
   }
 
   async function loadExercises() {
@@ -384,6 +500,174 @@
     syncAnswer();
 
     loadExercises();
+    loadBank();
+  }
+
+  // ---------------- 题库管理 ----------------
+
+  function buildBankClassroomSelect(rows) {
+    var select = document.getElementById('bankClassroom');
+    var html = '<option value="">全部课堂</option>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<option value="' + rows[i].id + '">' + escapeHtml(rows[i].name) + '</option>';
+    }
+    select.innerHTML = html;
+    select.value = '';
+  }
+
+  function buildCopyTargetSelect(rows) {
+    var select = document.getElementById('copyTarget');
+    var current = 0;
+    if (rows.length > 1) {
+      // 默认选一节不是当前课堂的，省得老师每次都要改
+      current = rows[0].id === selectedClassroomId ? rows[1].id : rows[0].id;
+    } else if (rows.length === 1) {
+      current = rows[0].id;
+    }
+    var html = '<option value="">选一节课</option>';
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var mark = row.id === selectedClassroomId ? '（当前课堂）' : '';
+      html += '<option value="' + row.id + '">' + escapeHtml(row.name + mark) + '</option>';
+    }
+    select.innerHTML = html;
+    select.value = current ? String(current) : '';
+  }
+
+  function resetBankFilter() {
+    document.getElementById('bankKeyword').value = '';
+    document.getElementById('bankClassroom').value = '';
+    loadBank();
+  }
+
+  async function loadBank() {
+    var classroomId = document.getElementById('bankClassroom').value;
+    var keyword = document.getElementById('bankKeyword').value.trim();
+
+    var url = '/api/exercise/bank?teacherId=' + user.userId;
+    if (classroomId) {
+      url += '&classroomId=' + classroomId;
+    }
+    if (keyword) {
+      url += '&keyword=' + encodeURIComponent(keyword);
+    }
+
+    var emptyTip = document.getElementById('bankEmptyTip');
+    emptyTip.innerText = '正在加载…';
+
+    var res = await myFetch(url, 'GET');
+    if (res.code !== 200) {
+      emptyTip.innerText = '加载失败，刷新页面再试。';
+      return;
+    }
+
+    bankRows = res.data || [];
+    pickedExerciseId = 0;
+
+    var tbody = document.getElementById('bankBody');
+    if (bankRows.length === 0) {
+      tbody.innerHTML = '';
+      if (!classroomId && !keyword) {
+        emptyTip.innerText = '题库还是空的，先在上面发一道题。';
+      } else {
+        emptyTip.innerText = '没找到符合条件的题目，换个关键词或课堂试试。';
+      }
+      return;
+    }
+
+    emptyTip.innerText = '共 ' + bankRows.length + ' 道题，勾一道再选目标课堂复制。';
+
+    var html = '';
+    for (var i = 0; i < bankRows.length; i++) {
+      var row = bankRows[i];
+      var options = (row.options || '').split('|').join('   ');
+      html += '<tr class="bank-row" id="bankRow' + row.id + '" onclick="pickBankRow(' + row.id + ')">' +
+        '<td style="text-align:center;"><input type="radio" name="bankPick" id="bankPick' + row.id +
+        '" value="' + row.id + '" onclick="event.stopPropagation();pickBankRow(' + row.id + ')"></td>' +
+        '<td>' + row.id + '</td>' +
+        '<td>' + escapeHtml(row.classroomName || ('课堂 ' + row.classroomId)) + '</td>' +
+        '<td class="bank-title-cell">' + escapeHtml(row.title) + '</td>' +
+        '<td class="option-cell">' + escapeHtml(options) + '</td>' +
+        '<td class="answer-cell">' + escapeHtml(row.answer || '') + '</td>' +
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  // 点整行选中，radio 也跟着勾上；只允许选一道
+  function pickBankRow(exerciseId) {
+    var rows = document.querySelectorAll('.bank-row');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.remove('picked');
+    }
+    var row = document.getElementById('bankRow' + exerciseId);
+    if (row) {
+      row.classList.add('picked');
+    }
+    var radio = document.getElementById('bankPick' + exerciseId);
+    if (radio) {
+      radio.checked = true;
+    }
+    pickedExerciseId = exerciseId;
+  }
+
+  async function copyExercise() {
+    if (copying) {
+      return;
+    }
+    if (!pickedExerciseId) {
+      alert('先勾一道要复制的题');
+      return;
+    }
+
+    var target = Number(document.getElementById('copyTarget').value || 0);
+    if (!target) {
+      alert('先选要复制到哪一节课');
+      return;
+    }
+    // 判断依据是"这道题原本在哪节课"，不是"当前正在发题的课堂"，
+    // 否则题从别的课堂复制到当前课堂会被误拦
+    var pickedRow = null;
+    for (var i = 0; i < bankRows.length; i++) {
+      if (bankRows[i].id === pickedExerciseId) {
+        pickedRow = bankRows[i];
+        break;
+      }
+    }
+    if (pickedRow && pickedRow.classroomId === target) {
+      alert('这道题已经在这节课里了，换一节课再复制');
+      return;
+    }
+
+    // 防连点
+    copying = true;
+    var btn = document.getElementById('copyBtn');
+    btn.disabled = true;
+    btn.innerText = '复制中…';
+
+    var res = await myFetch('/api/exercise/copy', 'POST', {
+      exerciseId: pickedExerciseId,
+      targetClassroomId: target
+    });
+
+    copying = false;
+    btn.disabled = false;
+    btn.innerText = '复制这道题';
+
+    var tip = document.getElementById('copyResultTip');
+    if (res.code === 200) {
+      tip.className = 'notice notice-ok';
+      tip.innerText = '已复制到「' + res.data.classroomName + '」，新题目 id 是 ' + res.data.id +
+        '，答案原样带过去了。';
+      tip.style.display = 'block';
+      pickedExerciseId = 0;
+      loadBank();
+      loadExercises();
+    } else {
+      tip.className = 'notice notice-error';
+      tip.innerText = res.msg || '复制失败，刷新页面再试';
+      tip.style.display = 'block';
+    }
   }
 
   function getQuery(name) {

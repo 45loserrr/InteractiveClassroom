@@ -81,7 +81,7 @@
     <div class="btn-row">
       <button class="btn" onclick="copyCode()">复制口令</button>
       <button class="btn btn-primary" onclick="goPublish()">去发题</button>
-      <a class="btn" href="/screen/" target="_blank">打开大屏</a>
+      <a class="btn" id="resultScreenLink" href="/screen/" target="_blank">打开大屏</a>
     </div>
     <div class="notice notice-ok" id="copyTip" style="display: none; margin-top: 12px;">口令已复制到剪贴板</div>
   </div>
@@ -93,8 +93,8 @@
       <tr>
         <th style="width: 60px;">#</th>
         <th>课程名称</th>
-        <th style="width: 200px;">课堂口令</th>
-        <th style="width: 200px;">操作</th>
+        <th style="width: 160px;">课堂口令</th>
+        <th style="width: 250px;">操作</th>
       </tr>
       </thead>
       <tbody id="listBody"></tbody>
@@ -159,6 +159,8 @@
     document.getElementById('resultName').innerText = data.name + '（课堂 id：' + data.id + '）';
     document.getElementById('copyTip').style.display = 'none';
     document.getElementById('resultCard').style.display = 'block';
+    // 大屏链接带上这节课的 id，避免 /screen/ 只读 localStorage 而停在上节课
+    document.getElementById('resultScreenLink').href = '/screen/?classroomId=' + data.id;
 
     nameInput.value = '';
     loadList();
@@ -191,7 +193,8 @@
         '<td><span class="code-cell">' + escapeHtml(row.code) + '</span></td>' +
         '<td>' +
         '<button class="btn" onclick="copyRowCode(\'' + escapeHtml(row.code) + '\')">复制</button> ' +
-        '<button class="btn btn-primary" onclick="openPublish(' + row.id + ')">去发题</button>' +
+        '<button class="btn btn-primary" onclick="openPublish(' + row.id + ')">去发题</button> ' +
+        '<a class="btn" href="/screen/?classroomId=' + row.id + '" target="_blank">大屏</a>' +
         '</td>' +
         '</tr>';
     }

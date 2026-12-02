@@ -1,10 +1,33 @@
 package com.classroom.mapper;
+
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.classroom.entity.Checkin;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 public interface CheckinMapper extends BaseMapper<Checkin> {
     @Select("SELECT id FROM classroom WHERE id = #{classroomId} FOR UPDATE")
     Long lockClassroom(@Param("classroomId") Long classroomId);
+
+    @Select("""
+        SELECT checkin.classroom_id AS classroomId,
+               classroom.name AS classroomName,
+               checkin.create_time AS createTime
+        FROM checkin
+        LEFT JOIN classroom ON classroom.id = checkin.classroom_id
+        WHERE checkin.student_id = #{studentId}
+        ORDER BY checkin.create_time DESC, checkin.id DESC
+        """)
+    List<CheckinHistoryRow> selectHistoryByStudentId(@Param("studentId") Long studentId);
+
+    record CheckinHistoryRow(
+        Long classroomId,
+        String classroomName,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime createTime
+    ) {
+    }
 }

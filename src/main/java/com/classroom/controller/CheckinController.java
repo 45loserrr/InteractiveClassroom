@@ -70,6 +70,26 @@ public class CheckinController {
         return Result.ok("签到成功",checkin);
     }
 
+    @GetMapping("/my")
+    public Result myHistory(@RequestParam(value = "studentId", required = false) String studentIdParam) {
+        long studentId;
+        try {
+            studentId = Long.parseLong(studentIdParam);
+        } catch (NumberFormatException e) {
+            return Result.error("请提供有效的学生ID");
+        }
+        if (studentId <= 0) {
+            return Result.error("请提供有效的学生ID");
+        }
+
+        User student = userMapper.selectById(studentId);
+        if (student == null || !"student".equals(student.getRole())) {
+            return Result.error("学生不存在或角色不正确");
+        }
+
+        return Result.ok(checkinMapper.selectHistoryByStudentId(studentId));
+    }
+
     @GetMapping("/list")
     public Result list(@RequestParam(value = "classroomId",required = false) Long classroomId){
         if (classroomId == null || classroomId <= 0){

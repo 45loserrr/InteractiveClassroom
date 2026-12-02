@@ -1,5 +1,6 @@
 package com.classroom.controller;
 
+import com.classroom.common.Result;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -13,14 +14,14 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.sql.DataSource;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.ArrayList;
 import java.util.List;
 
-/**
- * M3：按课堂导出签到与答题数据。
- *
- * <p>导出直接读取现有五张表，不依赖 M1/M2/M4 的 Controller 或 Mapper，
- * 避免并行开发时互相等待。接口地址与字段顺序遵循 docs/API_CONTRACT.md。</p>
- */
+/** M3：预览并导出课堂签到与答题数据。 */
 @RestController
 @RequestMapping("/api/report")
 public class ReportController {
@@ -29,43 +30,55 @@ public class ReportController {
             "账号", "姓名", "签到时间", "题目", "选择", "是否正确"
     };
 
+    private static final DateTimeFormatter REPORT_TIME = DateTimeFormatter
+            .ofPattern("uuuu-MM-dd HH:mm:ss")
+            .withResolverStyle(ResolverStyle.STRICT);
+
     private static final String REPORT_SQL = """
-            SELECT
-                u.username AS account,
-                u.real_name AS real_name,
-                DATE_FORMAT(c.create_time, '%Y-%m-%d %H:%i:%s') AS checkin_time,
-                e.title AS exercise_title,
-                a.choose_option AS choose_option,
-                CASE WHEN a.choose_option = e.answer THEN '是' ELSE '否' END AS correct
-            FROM answer a
-            JOIN exercise e ON e.id = a.exercise_id
-            LEFT JOIN checkin c
-                ON c.classroom_id = e.classroom_id
-                AND c.student_id = a.student_id
-            JOIN `user` u ON u.id = a.student_id
-            WHERE e.classroom_id = ?
+            SELECT account, real_name,
+                   DATE_FORMAT(checkin_time, '%Y-%m-%d %H:%i:%s') AS checkin_time_text,
+                   exercise_title, choose_option, correct
+            FROM (
+                SELECT
+                    u.username AS account,
+                    u.real_name,
+                    c.create_time AS checkin_time,
+                    e.title AS exercise_title,
+                    a.choose_option,
+                    CASE WHEN a.choose_option = e.answer THEN '是' ELSE '否' END AS correct,
+                    a.id AS answer_id,
+                    c.id AS checkin_id
+                FROM answer a
+                JOIN exercise e ON e.id = a.exercise_id
+                LEFT JOIN checkin c
+                    ON c.classroom_id = e.classroom_id
+                    AND c.student_id = a.student_id
+                JOIN `user` u ON u.id = a.student_id
+                WHERE e.classroom_id = ?
 
-            UNION ALL
+                UNION ALL
 
-            SELECT
-                u.username AS account,
-                u.real_name AS real_name,
-                DATE_FORMAT(c.create_time, '%Y-%m-%d %H:%i:%s') AS checkin_time,
-                NULL AS exercise_title,
-                NULL AS choose_option,
-                NULL AS correct
-            FROM checkin c
-            JOIN `user` u ON u.id = c.student_id
-            WHERE c.classroom_id = ?
-              AND NOT EXISTS (
-                  SELECT 1
-                  FROM answer a
-                  JOIN exercise e ON e.id = a.exercise_id
-                  WHERE e.classroom_id = ?
-                    AND a.student_id = c.student_id
-              )
-
-            ORDER BY account, exercise_title, checkin_time
+                SELECT
+                    u.username,
+                    u.real_name,
+                    c.create_time,
+                    NULL,
+                    NULL,
+                    NULL,
+                    NULL,
+                    c.id
+                FROM checkin c
+                JOIN `user` u ON u.id = c.student_id
+                WHERE c.classroom_id = ?
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM answer a
+                      JOIN exercise e ON e.id = a.exercise_id
+                      WHERE e.classroom_id = c.classroom_id
+                        AND a.student_id = c.student_id
+                  )
+            ) AS report_rows
+            WHERE 1 = 1
             """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -74,49 +87,122 @@ public class ReportController {
         this.jdbcTemplate = new JdbcTemplate(dataSource);
     }
 
-    @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
-    public ResponseEntity<byte[]> export(@RequestParam(required = false) Long classroomId) {
-        if (classroomId == null || classroomId <= 0) {
-            return errorResponse(HttpStatus.BAD_REQUEST, "课堂 ID 不正确");
-        }
-
+    @GetMapping(value = "/list", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Result> list(
+            @RequestParam(name = "classroomId", required = false) String classroomId,
+            @RequestParam(name = "keyword", defaultValue = "") String keyword,
+            @RequestParam(name = "start", defaultValue = "") String start,
+            @RequestParam(name = "end", defaultValue = "") String end) {
         try {
-            Long classroomCount = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM classroom WHERE id = ?",
-                    Long.class,
-                    classroomId
-            );
-            if (classroomCount == null || classroomCount == 0) {
-                return errorResponse(HttpStatus.BAD_REQUEST, "课堂不存在");
-            }
-
-            List<ReportRow> rows = jdbcTemplate.query(
-                    REPORT_SQL,
-                    (resultSet, rowNum) -> new ReportRow(
-                            resultSet.getString("account"),
-                            resultSet.getString("real_name"),
-                            resultSet.getString("checkin_time"),
-                            resultSet.getString("exercise_title"),
-                            resultSet.getString("choose_option"),
-                            resultSet.getString("correct")
-                    ),
-                    classroomId,
-                    classroomId,
-                    classroomId
-            );
-
-            byte[] csv = buildCsv(rows).getBytes(StandardCharsets.UTF_8);
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(new MediaType("text", "csv", StandardCharsets.UTF_8));
-            headers.set(
-                    HttpHeaders.CONTENT_DISPOSITION,
-                    "attachment; filename=\"classroom_" + classroomId + "_report.csv\""
-            );
-            headers.setCacheControl("no-store");
-            return new ResponseEntity<>(csv, headers, HttpStatus.OK);
+            return reportResult(Result.ok(queryRows(parseClassroomId(classroomId), keyword, start, end)));
+        } catch (IllegalArgumentException exception) {
+            return reportResult(Result.error(exception.getMessage()));
         } catch (DataAccessException exception) {
-            return errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "报表数据读取失败");
+            return reportResult(new Result(500, "报表数据读取失败", null));
         }
+    }
+
+    @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
+    public ResponseEntity<?> export(
+            @RequestParam(name = "classroomId", required = false) String classroomId,
+            @RequestParam(name = "keyword", defaultValue = "") String keyword,
+            @RequestParam(name = "start", defaultValue = "") String start,
+            @RequestParam(name = "end", defaultValue = "") String end) {
+        try {
+            long id = parseClassroomId(classroomId);
+            List<ReportRow> rows = queryRows(id, keyword, start, end);
+            byte[] csv = buildCsv(rows).getBytes(StandardCharsets.UTF_8);
+            return ResponseEntity.ok()
+                    .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"classroom_" + id + "_report.csv\"")
+                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                    .body(csv);
+        } catch (IllegalArgumentException exception) {
+            return exportError(HttpStatus.BAD_REQUEST, exception.getMessage());
+        } catch (DataAccessException exception) {
+            return exportError(HttpStatus.INTERNAL_SERVER_ERROR, "报表数据读取失败");
+        }
+    }
+
+    private List<ReportRow> queryRows(long classroomId, String keyword, String start, String end) {
+        LocalDateTime startTime = parseTime(start, "开始");
+        LocalDateTime endTime = parseTime(end, "结束");
+        if (startTime != null && endTime != null && startTime.isAfter(endTime)) {
+            throw new IllegalArgumentException("签到开始时间不能晚于结束时间");
+        }
+
+        Long classroomCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM classroom WHERE id = ?", Long.class, classroomId);
+        if (classroomCount == null || classroomCount == 0) {
+            throw new IllegalArgumentException("课堂不存在");
+        }
+
+        StringBuilder sql = new StringBuilder(REPORT_SQL);
+        List<Object> arguments = new ArrayList<>(List.of(classroomId, classroomId));
+        String search = keyword.strip();
+        if (!search.isEmpty()) {
+            sql.append(" AND (LOCATE(?, account) > 0 OR LOCATE(?, real_name) > 0)");
+            arguments.add(search);
+            arguments.add(search);
+        }
+        if (startTime != null) {
+            sql.append(" AND checkin_time >= ?");
+            arguments.add(startTime);
+        }
+        if (endTime != null) {
+            sql.append(" AND checkin_time <= ?");
+            arguments.add(endTime);
+        }
+        sql.append(" ORDER BY account, exercise_title, checkin_time, answer_id, checkin_id");
+
+        return jdbcTemplate.query(sql.toString(), (resultSet, rowNum) -> new ReportRow(
+                resultSet.getString("account"),
+                resultSet.getString("real_name"),
+                resultSet.getString("checkin_time_text"),
+                resultSet.getString("exercise_title"),
+                resultSet.getString("choose_option"),
+                resultSet.getString("correct")
+        ), arguments.toArray());
+    }
+
+    private static long parseClassroomId(String value) {
+        if (value != null) {
+            try {
+                long id = Long.parseLong(value.strip());
+                if (id > 0) {
+                    return id;
+                }
+            } catch (NumberFormatException ignored) {
+                // 统一按接口契约返回错误信息。
+            }
+        }
+        throw new IllegalArgumentException("课堂 ID 不正确");
+    }
+
+    private static LocalDateTime parseTime(String value, String label) {
+        if (value.isBlank()) {
+            return null;
+        }
+        try {
+            LocalDateTime time = LocalDateTime.parse(value.strip(), REPORT_TIME);
+            if (time.getYear() >= 1000 && time.getYear() <= 9999) {
+                return time;
+            }
+        } catch (DateTimeParseException ignored) {
+            // 统一提示日期和时间格式。
+        }
+        throw new IllegalArgumentException("签到" + label + "时间不正确，请使用 yyyy-MM-dd HH:mm:ss");
+    }
+
+    private static ResponseEntity<Result> reportResult(Result result) {
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store").body(result);
+    }
+
+    private static ResponseEntity<Result> exportError(HttpStatus status, String message) {
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(new Result(status.value(), message, null));
     }
 
     static String buildCsv(List<ReportRow> rows) {
@@ -167,17 +253,7 @@ public class ReportController {
         return safeValue;
     }
 
-    private static ResponseEntity<byte[]> errorResponse(HttpStatus status, String message) {
-        String json = "{\"code\":" + status.value()
-                + ",\"msg\":\"" + message
-                + "\",\"data\":null}";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(new MediaType("application", "json", StandardCharsets.UTF_8));
-        headers.setCacheControl("no-store");
-        return new ResponseEntity<>(json.getBytes(StandardCharsets.UTF_8), headers, status);
-    }
-
-    record ReportRow(
+    public record ReportRow(
             String account,
             String realName,
             String checkinTime,
