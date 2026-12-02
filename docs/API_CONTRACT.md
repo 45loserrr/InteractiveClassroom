@@ -134,7 +134,8 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 | 题目列表 | GET | `/api/exercise/list` | M2 | ⬜ 待开发 |
 | 提交答案 | POST | `/api/answer` | M4 | ⬜ 待开发 |
 | 大屏统计 | GET | `/api/screen/stats` | M5 | ⬜ 待开发 |
-| 导出报表 | GET | `/api/report/export` | M3 | ⬜ 待开发 |
+| 导出报表 | GET | `/api/report/export` | M3 | ✅ 已完成 |
+| 预览报表 | GET | `/api/report/list` | M3 | ✅ 已完成 |
 
 > 状态改成 ✅ 之前，请自己用浏览器或 Postman 调通，并把示例贴回本文档。
 
@@ -495,9 +496,11 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 
 ### 4.12 导出报表（M3）
 
-`GET /api/report/export?classroomId=1`
+`GET /api/report/export?classroomId=1&keyword=&start=&end=`
 
-**这是唯一一个不返回 JSON 的接口**，直接返回 CSV 文件：
+筛选参数和行顺序与 4.13 一致，只传 `classroomId` 时导出该课堂全部行。成功时返回 CSV，零条记录时仅返回表头。
+
+**这是唯一一个不返回 JSON 的成功响应**，直接返回 CSV 文件：
 
 - `Content-Type: text/csv;charset=UTF-8`
 - `Content-Disposition: attachment; filename="classroom_1_report.csv"`
@@ -525,6 +528,36 @@ async function exportReport(classroomId) {
   URL.revokeObjectURL(a.href);
 }
 ```
+
+---
+
+### 4.13 预览报表（M3）
+
+`GET /api/report/list?classroomId=1&keyword=&start=&end=`
+
+| 参数 | 类型 | 说明 |
+| --- | --- | --- |
+| classroomId | number | 必填，正整数，必须是已存在的课堂 ID |
+| keyword | string | 可选，按学生账号或姓名做包含匹配，忽略首尾空白 |
+| start | string | 可选，签到开始时间（含），格式 `yyyy-MM-dd HH:mm:ss` |
+| end | string | 可选，签到结束时间（含），格式 `yyyy-MM-dd HH:mm:ss` |
+
+起止时间可以单独填写，开始时间不能晚于结束时间。填写任一时间边界时只保留满足范围的签到记录。未填时间边界时，仅答题的记录也会显示，其签到时间为 `null`；仅签到的记录保留一行，答题字段为 `null`。
+
+成功返回 `{ code: 200, msg, data }`，`data` 为下列报表行组成的数组。没有匹配结果时返回 `[]`。
+
+```json
+{
+  "account": "stu01",
+  "realName": "张三",
+  "checkinTime": "2026-11-19 18:30:00",
+  "exerciseTitle": "HTTP 协议默认端口是？",
+  "chooseOption": "A",
+  "correct": "是"
+}
+```
+
+`correct` 的非空值为“是”或“否”。相同筛选参数在数据未发生变化时，预览与 CSV 的记录和顺序一致。
 
 ---
 
