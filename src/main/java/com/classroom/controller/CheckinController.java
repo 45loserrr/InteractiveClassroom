@@ -1,25 +1,28 @@
 package com.classroom.controller;
-import org.springframework.web.bind.annotation.PostMapping;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.classroom.common.Result;
 import com.classroom.entity.Checkin;
-import com.classroom.mapper.CheckinMapper;
-import com.classroom.mapper.UserMapper;
 import com.classroom.entity.User;
+import com.classroom.mapper.CheckinMapper;
+import com.classroom.mapper.CheckinMapper.CheckinHistoryRow;
+import com.classroom.mapper.UserMapper;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import lombok.Data;
-
 @RestController
 @RequestMapping("/api/checkin")
 public class CheckinController {
+    private static final ZoneId CHECKIN_ZONE = ZoneId.of("Asia/Shanghai");
+
     private final CheckinMapper checkinMapper;
     private final UserMapper userMapper;
 
@@ -30,6 +33,14 @@ public class CheckinController {
 
     public record CheckinRequest(Long classroomId,Long studentId) {
     }    
+
+    public record CheckinStats(
+        long total,
+        long monthCount,
+        @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime lastTime,
+        String lastClassroomName
+    ) {
+    }
 
     @PostMapping
     @Transactional
@@ -63,7 +74,7 @@ public class CheckinController {
         Checkin checkin = new Checkin();
         checkin.setClassroomId(classroomId);
         checkin.setStudentId(studentId);
-        checkin.setCreateTime(LocalDateTime.now().withNano(0));
+        checkin.setCreateTime(LocalDateTime.now(CHECKIN_ZONE).withNano(0));
         checkinMapper.insert(checkin);
 
         checkin.setStudentName(student.getRealName());
@@ -72,27 +83,48 @@ public class CheckinController {
 
     @GetMapping("/my")
     public Result myHistory(@RequestParam(value = "studentId", required = false) String studentIdParam) {
-        long studentId;
-        try {
-            studentId = Long.parseLong(studentIdParam);
-        } catch (NumberFormatException e) {
+        Long studentId = parsePositiveId(studentIdParam);
+        if (studentId == null) {
             return Result.error("请提供有效的学生ID");
         }
-        if (studentId <= 0) {
-            return Result.error("请提供有效的学生ID");
-        }
-
-        User student = userMapper.selectById(studentId);
-        if (student == null || !"student".equals(student.getRole())) {
+        if (!isStudent(studentId)) {
             return Result.error("学生不存在或角色不正确");
         }
 
         return Result.ok(checkinMapper.selectHistoryByStudentId(studentId));
     }
 
+    @GetMapping("/my/stats")
+    public Result myStats(@RequestParam(value = "studentId", required = false) String studentIdParam) {
+        Long studentId = parsePositiveId(studentIdParam);
+        if (studentId == null) {
+            return Result.error("请提供有效的学生ID");
+        }
+        if (!isStudent(studentId)) {
+            return Result.error("学生不存在或角色不正确");
+        }
+
+        List<CheckinHistoryRow> records = checkinMapper.selectHistoryByStudentId(studentId);
+        if (records.isEmpty()) {
+            return Result.ok(new CheckinStats(0, 0, null, null));
+        }
+
+        YearMonth month = YearMonth.now(CHECKIN_ZONE);
+        LocalDateTime monthStart = month.atDay(1).atStartOfDay();
+        LocalDateTime nextMonthStart = month.plusMonths(1).atDay(1).atStartOfDay();
+        long monthCount = records.stream()
+            .map(CheckinHistoryRow::createTime)
+            .filter(time -> !time.isBefore(monthStart) && time.isBefore(nextMonthStart))
+            .count();
+
+        CheckinHistoryRow latest = records.get(0);
+        return Result.ok(new CheckinStats(records.size(), monthCount, latest.createTime(), latest.classroomName()));
+    }
+
     @GetMapping("/list")
-    public Result list(@RequestParam(value = "classroomId",required = false) Long classroomId){
-        if (classroomId == null || classroomId <= 0){
+    public Result list(@RequestParam(value = "classroomId", required = false) String classroomIdParam) {
+        Long classroomId = parsePositiveId(classroomIdParam);
+        if (classroomId == null) {
             return Result.error("请提供有效的课堂ID");
         }
         List<Checkin> rows = checkinMapper.selectList(new QueryWrapper<Checkin>()
@@ -117,5 +149,22 @@ public class CheckinController {
         }
 
         return Result.ok(rows);
+    }
+
+    private boolean isStudent(Long studentId) {
+        User student = userMapper.selectById(studentId);
+        return student != null && "student".equals(student.getRole());
+    }
+
+    private static Long parsePositiveId(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            long id = Long.parseLong(value.trim());
+            return id > 0 ? id : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

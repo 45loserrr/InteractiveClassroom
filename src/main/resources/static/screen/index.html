@@ -5,68 +5,262 @@
   <title>课堂大屏</title>
   <link rel="stylesheet" href="/css/common.css">
   <style>
+    * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       background: #123;
       color: #fff;
+      padding: 28px 48px;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      align-items: center;
     }
-    .big { font-size: 80px; color: #ffd54f; }
-    .nums { display: flex; gap: 80px; margin-top: 50px; }
-    .nums div { text-align: center; }
-    .num { font-size: 60px; color: #4fc3f7; }
-    .cap { font-size: 20px; color: #ccc; margin-top: 8px; }
-    .bars { width: 600px; margin-top: 50px; }
-    .bar { height: 30px; background: #4fc3f7; margin: 6px 0; }
+    .cap { font-size: 18px; color: #9fb3c8; }
+
+    /* 顶部 */
+    .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; }
+    .big { font-size: 72px; line-height: 1.1; color: #ffd54f; letter-spacing: 4px; }
+    .name { font-size: 24px; color: #cfe3f5; margin-top: 6px; }
+
+    .nums { display: flex; gap: 56px; }
+    .nums .num { font-size: 46px; color: #4fc3f7; text-align: center; }
+    .nums .num.hi { color: #ffd54f; }
+    .nums .cap { margin-top: 4px; text-align: center; }
+
+    /* 题目区 */
+    .question { border-top: 1px solid #2b4a68; padding-top: 18px; margin-top: 26px; }
+    .qhead { display: flex; justify-content: space-between; align-items: center; }
+    .qidx { font-size: 22px; color: #ffd54f; }
+    .qhead button {
+      font-size: 17px; padding: 6px 18px; margin-left: 10px; cursor: pointer;
+      background: #24405a; color: #fff; border: 1px solid #3d6b93; border-radius: 6px;
+    }
+    .qhead button:disabled { opacity: .35; cursor: not-allowed; }
+    .qtitle { font-size: 30px; margin: 14px 0 18px; }
+
+    .row { display: flex; align-items: center; gap: 16px; margin: 12px 0; }
+    .row .op { width: 260px; font-size: 22px; color: #cfe3f5; }
+    .row .track { flex: 1; height: 30px; background: #1d3550; border-radius: 4px; overflow: hidden; }
+    .row .fill { height: 100%; background: #4fc3f7; width: 0; transition: width .3s; }
+    .row .cnt { width: 90px; text-align: right; font-size: 22px; color: #fff; }
+
+    .qfoot { margin-top: 16px; font-size: 19px; color: #9fb3c8; }
+
+    /* 解析弹层 */
+    .mask {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, .72);
+      display: none; align-items: center; justify-content: center;
+    }
+    .mask.show { display: flex; }
+
+    .panel {
+      width: 880px; max-width: 90vw; max-height: 82vh; overflow-y: auto;
+      background: #0f2233; border: 1px solid #3d6b93; border-radius: 12px;
+      padding: 28px 36px 32px;
+    }
+    .phead { display: flex; justify-content: space-between; align-items: center; }
+    .phead span { font-size: 20px; color: #ffd54f; }
+    .phead .close {
+      background: transparent; border: none; color: #9fb3c8;
+      font-size: 30px; line-height: 1; cursor: pointer; padding: 0 4px;
+    }
+    .pq { font-size: 26px; margin: 18px 0 14px; }
+    .pans { font-size: 24px; color: #4fc3f7; margin: 0 0 16px; }
+    .pline { border-top: 1px solid #2b4a68; margin: 6px 0 16px; }
+    .ptext { font-size: 21px; line-height: 1.75; color: #e6f0f8; white-space: pre-wrap; margin: 0; }
+    .pfoot { font-size: 18px; color: #9fb3c8; margin-top: 22px; }
   </style>
 </head>
 <body>
 
-<p style="font-size:24px">课堂口令</p>
-<div class="big" id="code">------</div>
-<p id="className"></p>
+<div class="top">
+  <div>
+    <div class="cap">课堂口令</div>
+    <div class="big" id="code">------</div>
+    <div class="name" id="className"></div>
+  </div>
 
-<div class="nums">
-  <div><div class="num" id="checkinCount">0</div><div class="cap">已签到</div></div>
-  <div><div class="num" id="answerCount">0</div><div class="cap">已答题</div></div>
-  <div><div class="num" id="studentCount">0</div><div class="cap">学生总数</div></div>
+  <div class="nums">
+    <div><div class="num hi" id="rateNum">0%</div><div class="cap">正确率</div></div>
+    <div><div class="num" id="checkinCount">0</div><div class="cap">已签到</div></div>
+    <div><div class="num" id="answerCount">0</div><div class="cap">已答题</div></div>
+    <div><div class="num" id="studentCount">0</div><div class="cap">学生总数</div></div>
+  </div>
 </div>
 
-<div class="bars" id="bars"></div>
+<div class="question">
+  <div class="qhead">
+    <span class="qidx" id="qIndex">暂无题目</span>
+    <span>
+      <button id="analysisBtn">查看解析</button>
+      <button id="prev">上一题</button>
+      <button id="next">下一题</button>
+    </span>
+  </div>
+  <p class="qtitle" id="qTitle"></p>
+  <div id="bars"></div>
+  <p class="qfoot" id="qFoot"></p>
+</div>
+
+<div class="mask" id="mask">
+  <div class="panel">
+    <div class="phead">
+      <span id="pTitle">查看解析</span>
+      <button class="close" id="pClose">&times;</button>
+    </div>
+    <p class="pq" id="pQuestion"></p>
+    <p class="pans" id="pAnswer"></p>
+    <div class="pline"></div>
+    <p class="ptext" id="pText"></p>
+    <p class="pfoot" id="pFoot"></p>
+  </div>
+</div>
 
 <script src="/js/common.js"></script>
 <script>
   checkLogin();
+
+  // 课堂 id：URL 优先，localStorage 兜底
   var classroomId = new URLSearchParams(location.search).get('classroomId')
           || localStorage.getItem('classroomId');
 
+  var exercises = [];      // 全部题目
+  var current = -1;        // 当前题下标
+  var userPicked = false;  // 手动切过题就不再自动跟随
+
+  // 渲染当前题，只读本地数据
+  function renderQuestion() {
+    var bars = document.getElementById('bars');
+    var foot = document.getElementById('qFoot');
+
+    if (!exercises.length) {
+      document.getElementById('qIndex').innerText = '暂无题目';
+      document.getElementById('qTitle').innerText = '老师还没有发题';
+      document.getElementById('prev').disabled = true;
+      document.getElementById('next').disabled = true;
+      document.getElementById('analysisBtn').disabled = true;
+      bars.innerHTML = '';
+      foot.innerText = '';
+      return;
+    }
+
+    if (current < 0 || current >= exercises.length) {
+      current = exercises.length - 1;
+    }
+    var ex = exercises[current];
+
+    document.getElementById('qIndex').innerText =
+        '第 ' + (current + 1) + ' / ' + exercises.length + ' 题';
+    document.getElementById('qTitle').innerText = ex.title || '';
+
+    // 没有选项文字就用字母占位
+    var texts = (ex.options && ex.options.length) ? ex.options : ['A', 'B', 'C', 'D'];
+    var counts = ex.optionCount || {};
+    var keys = ['A', 'B', 'C', 'D'];
+
+    // 按本题最大值缩放，最多的那项满格
+    var max = 0;
+    keys.forEach(function (k) { max = Math.max(max, counts[k] || 0); });
+
+    var html = '';
+    keys.forEach(function (k, i) {
+      if (i >= texts.length) return;          // 选项少的题后面不画
+      var n = counts[k] || 0;
+      var w = max > 0 ? (n / max * 100) : 0;
+      html += '<div class="row">'
+            + '<span class="op">' + texts[i] + '</span>'
+            + '<div class="track"><div class="fill" style="width:' + w + '%"></div></div>'
+            + '<span class="cnt">' + n + ' 人</span>'
+            + '</div>';
+    });
+    bars.innerHTML = html;
+
+    foot.innerText = '本题已答 ' + ex.total + ' 人，答对 ' + ex.correctCount
+                   + ' 人，正确率 ' + ex.correctRate + '%';
+
+    document.getElementById('prev').disabled = (current === 0);
+    document.getElementById('next').disabled = (current === exercises.length - 1);
+    document.getElementById('analysisBtn').disabled = false;
+  }
+
+  // 每 3 秒拉一次数据
   async function load() {
     if (!classroomId) return;
+
     var res = await myFetch('/api/screen/stats?classroomId=' + classroomId, 'GET');
     if (res.code !== 200) return;
     var d = res.data;
 
     document.getElementById('code').innerText = d.classroomCode || '------';
     document.getElementById('className').innerText = d.classroomName || '';
+
+    document.getElementById('rateNum').innerText = (d.correctRate || 0) + '%';
     document.getElementById('checkinCount').innerText = d.checkinCount;
     document.getElementById('answerCount').innerText = d.answerCount;
     document.getElementById('studentCount').innerText = d.studentCount;
 
-    var opts = d.optionCount || {};
-    var max = Math.max(opts.A || 0, opts.B || 0, opts.C || 0, opts.D || 0);
-    var html = '';
-    ['A', 'B', 'C', 'D'].forEach(function (op) {
-      var n = opts[op] || 0;
-      var w = max > 0 ? (n / max * 100) : 0;
-      html += '<p>' + op + '：' + n + '</p>'
-              + '<div class="bar" style="width:' + w + '%"></div>';
-    });
-    document.getElementById('bars').innerHTML = html;
+    // 没手动切过题就跟最新一题
+    exercises = d.exercises || [];
+    if (!userPicked) {
+      current = exercises.length - 1;
+    }
+    renderQuestion();
   }
+
+  // 查看解析
+  function openAnalysis() {
+    if (!exercises.length) return;
+    var ex = exercises[current];
+
+    var texts = (ex.options && ex.options.length) ? ex.options : ['A', 'B', 'C', 'D'];
+    var right = ex.correctOption || '';
+    var rightIndex = 'ABCD'.indexOf(right);
+    var rightText = rightIndex >= 0 ? (texts[rightIndex] || '') : '';
+
+    document.getElementById('pTitle').innerText = '第 ' + (current + 1) + ' 题 · 查看解析';
+    document.getElementById('pQuestion').innerText = ex.title || '';
+    document.getElementById('pAnswer').innerText = right
+        ? ('正确答案：' + right + (rightText ? '　' + rightText : ''))
+        : '正确答案：（这道题没设置答案）';
+    document.getElementById('pText').innerText =
+        (ex.analysis && ex.analysis.trim()) ? ex.analysis : '老师未填写解析。';
+    document.getElementById('pFoot').innerText =
+        '本题 ' + ex.total + ' 人作答，' + ex.correctCount + ' 人答对（' + ex.correctRate + '%）';
+
+    document.getElementById('mask').classList.add('show');
+  }
+
+  function closeAnalysis() {
+    document.getElementById('mask').classList.remove('show');
+  }
+
+  // 点背景关闭，点卡片内部不关
+  document.getElementById('mask').addEventListener('click', function (e) {
+    if (e.target === this) closeAnalysis();
+  });
+  document.getElementById('pClose').addEventListener('click', closeAnalysis);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeAnalysis();
+  });
+
+  document.getElementById('analysisBtn').addEventListener('click', openAnalysis);
+
+  document.getElementById('prev').addEventListener('click', function () {
+    if (current > 0) {
+      current--;
+      userPicked = true;
+      renderQuestion();
+    }
+  });
+
+  document.getElementById('next').addEventListener('click', function () {
+    if (current < exercises.length - 1) {
+      current++;
+      userPicked = true;
+      renderQuestion();
+    }
+  });
 
   load();
   setInterval(load, 3000);

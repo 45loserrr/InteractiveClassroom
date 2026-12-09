@@ -54,6 +54,7 @@ CREATE TABLE `exercise` (
   `title`        VARCHAR(500) NOT NULL COMMENT '题干',
   `options`      TEXT         COMMENT '选项，用 | 分隔，例如：A.苹果|B.香蕉|C.橘子',
   `answer`       VARCHAR(10)  NOT NULL COMMENT '正确答案，例如：A',
+  `analysis`     TEXT         COMMENT '解析，发题时选填，可为空',
   PRIMARY KEY (`id`),
   KEY `idx_classroom` (`classroom_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='题目表';

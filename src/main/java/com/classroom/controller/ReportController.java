@@ -20,8 +20,9 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
-/** M3：预览并导出课堂签到与答题数据。 */
+/** M3：统计、预览并导出课堂签到与答题数据。 */
 @RestController
 @RequestMapping("/api/report")
 public class ReportController {
@@ -34,10 +35,24 @@ public class ReportController {
             .ofPattern("uuuu-MM-dd HH:mm:ss")
             .withResolverStyle(ResolverStyle.STRICT);
 
-    private static final String REPORT_SQL = """
+    private static final String ROW_COLUMNS = """
             SELECT account, real_name,
                    DATE_FORMAT(checkin_time, '%Y-%m-%d %H:%i:%s') AS checkin_time_text,
                    exercise_title, choose_option, correct
+            """;
+
+    private static final String SUMMARY_COLUMNS = """
+            SELECT (SELECT COUNT(*) FROM `user` WHERE role = 'student') AS student_count,
+                   COUNT(DISTINCT CASE WHEN checkin_time IS NOT NULL THEN student_id END) AS checkin_count,
+                   COUNT(answer_id) AS answer_count,
+                   COUNT(CASE WHEN correct = '是' THEN 1 END) AS correct_count,
+                   COUNT(CASE WHEN choose_option = 'A' THEN 1 END) AS option_a,
+                   COUNT(CASE WHEN choose_option = 'B' THEN 1 END) AS option_b,
+                   COUNT(CASE WHEN choose_option = 'C' THEN 1 END) AS option_c,
+                   COUNT(CASE WHEN choose_option = 'D' THEN 1 END) AS option_d
+            """;
+
+    private static final String REPORT_ROWS = """
             FROM (
                 SELECT
                     u.username AS account,
@@ -47,7 +62,8 @@ public class ReportController {
                     a.choose_option,
                     CASE WHEN a.choose_option = e.answer THEN '是' ELSE '否' END AS correct,
                     a.id AS answer_id,
-                    c.id AS checkin_id
+                    c.id AS checkin_id,
+                    u.id AS student_id
                 FROM answer a
                 JOIN exercise e ON e.id = a.exercise_id
                 LEFT JOIN checkin c
@@ -66,7 +82,8 @@ public class ReportController {
                     NULL,
                     NULL,
                     NULL,
-                    c.id
+                    c.id,
+                    u.id
                 FROM checkin c
                 JOIN `user` u ON u.id = c.student_id
                 WHERE c.classroom_id = ?
@@ -85,6 +102,32 @@ public class ReportController {
 
     public ReportController(DataSource dataSource) {
         this.jdbcTemplate = new JdbcTemplate(dataSource);
+    }
+
+    @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Result> summary(
+            @RequestParam(name = "classroomId", required = false) String classroomId,
+            @RequestParam(name = "keyword", defaultValue = "") String keyword,
+            @RequestParam(name = "start", defaultValue = "") String start,
+            @RequestParam(name = "end", defaultValue = "") String end) {
+        try {
+            ReportQuery query = reportQuery(parseClassroomId(classroomId), keyword, start, end);
+            ReportSummary summary = jdbcTemplate.queryForObject(SUMMARY_COLUMNS + query.sql(), (rs, rowNum) -> {
+                long studentCount = rs.getLong("student_count");
+                long checkinCount = rs.getLong("checkin_count");
+                long answerCount = rs.getLong("answer_count");
+                long correctCount = rs.getLong("correct_count");
+                return new ReportSummary(studentCount, checkinCount, percent(checkinCount, studentCount),
+                        answerCount, correctCount, percent(correctCount, answerCount),
+                        Map.of("A", rs.getLong("option_a"), "B", rs.getLong("option_b"),
+                               "C", rs.getLong("option_c"), "D", rs.getLong("option_d")));
+            }, query.arguments());
+            return reportResult(Result.ok(summary));
+        } catch (IllegalArgumentException exception) {
+            return reportResult(Result.error(exception.getMessage()));
+        } catch (DataAccessException exception) {
+            return reportResult(new Result(500, "报表统计读取失败", null));
+        }
     }
 
     @GetMapping(value = "/list", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -125,6 +168,20 @@ public class ReportController {
     }
 
     private List<ReportRow> queryRows(long classroomId, String keyword, String start, String end) {
+        ReportQuery query = reportQuery(classroomId, keyword, start, end);
+        String sql = ROW_COLUMNS + query.sql()
+                + " ORDER BY account, exercise_title, checkin_time, answer_id, checkin_id";
+        return jdbcTemplate.query(sql, (resultSet, rowNum) -> new ReportRow(
+                resultSet.getString("account"),
+                resultSet.getString("real_name"),
+                resultSet.getString("checkin_time_text"),
+                resultSet.getString("exercise_title"),
+                resultSet.getString("choose_option"),
+                resultSet.getString("correct")
+        ), query.arguments());
+    }
+
+    private ReportQuery reportQuery(long classroomId, String keyword, String start, String end) {
         LocalDateTime startTime = parseTime(start, "开始");
         LocalDateTime endTime = parseTime(end, "结束");
         if (startTime != null && endTime != null && startTime.isAfter(endTime)) {
@@ -137,7 +194,7 @@ public class ReportController {
             throw new IllegalArgumentException("课堂不存在");
         }
 
-        StringBuilder sql = new StringBuilder(REPORT_SQL);
+        StringBuilder sql = new StringBuilder(REPORT_ROWS);
         List<Object> arguments = new ArrayList<>(List.of(classroomId, classroomId));
         String search = keyword.strip();
         if (!search.isEmpty()) {
@@ -153,16 +210,11 @@ public class ReportController {
             sql.append(" AND checkin_time <= ?");
             arguments.add(endTime);
         }
-        sql.append(" ORDER BY account, exercise_title, checkin_time, answer_id, checkin_id");
+        return new ReportQuery(sql.toString(), arguments.toArray());
+    }
 
-        return jdbcTemplate.query(sql.toString(), (resultSet, rowNum) -> new ReportRow(
-                resultSet.getString("account"),
-                resultSet.getString("real_name"),
-                resultSet.getString("checkin_time_text"),
-                resultSet.getString("exercise_title"),
-                resultSet.getString("choose_option"),
-                resultSet.getString("correct")
-        ), arguments.toArray());
+    private static double percent(long count, long total) {
+        return total == 0 ? 0 : Math.round(count * 1000.0 / total) / 10.0;
     }
 
     private static long parseClassroomId(String value) {
@@ -251,6 +303,16 @@ public class ReportController {
             return "\"" + safeValue.replace("\"", "\"\"") + "\"";
         }
         return safeValue;
+    }
+
+    private record ReportQuery(String sql, Object[] arguments) {
+    }
+
+    public record ReportSummary(
+            long studentCount, long checkinCount, double checkinRate,
+            long answerCount, long correctCount, double correctRate,
+            Map<String, Long> optionCount
+    ) {
     }
 
     public record ReportRow(

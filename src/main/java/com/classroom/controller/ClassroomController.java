@@ -2,18 +2,28 @@ package com.classroom.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.classroom.common.Result;
+import com.classroom.entity.Answer;
+import com.classroom.entity.Checkin;
 import com.classroom.entity.Classroom;
+import com.classroom.entity.Exercise;
 import com.classroom.entity.User;
+import com.classroom.mapper.AnswerMapper;
+import com.classroom.mapper.CheckinMapper;
 import com.classroom.mapper.ClassroomMapper;
+import com.classroom.mapper.ExerciseMapper;
 import com.classroom.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +38,7 @@ import java.util.stream.Collectors;
  * POST /api/classroom          建课，生成 6 位课堂口令
  * GET  /api/classroom/list     课堂列表（可按 teacherId 过滤）
  * GET  /api/classroom/byCode   按口令查课堂（给 M1 签到用）
+ * DELETE /api/classroom/{id}   删课，连带删掉这堂课的答题、题目、签到
  *
  * 注意：接口返回统一走 Result，字段一律小驼峰，别乱改（契约第 7 节奶茶条款）。
  */
@@ -53,6 +64,19 @@ public class ClassroomController {
     /** 查老师姓名要用 PM 的 UserMapper，只调用，不修改 */
     @Autowired
     private UserMapper userMapper;
+
+    /**
+     * 删课要连带清掉这堂课的题目、答题、签到。
+     * 这三个 Mapper 分属 M4、M1，我只注入调用，不改他们的文件。
+     */
+    @Autowired
+    private ExerciseMapper exerciseMapper;
+
+    @Autowired
+    private AnswerMapper answerMapper;
+
+    @Autowired
+    private CheckinMapper checkinMapper;
 
     /**
      * 建课。
@@ -141,6 +165,75 @@ public class ClassroomController {
         Classroom row = rows.get(0);
         fillTeacherNames(rows);
         return Result.ok(row);
+    }
+
+    /**
+     * 删课。
+     * DELETE /api/classroom/{id}?teacherId=1
+     * 返回：{ deletedCheckins, deletedExercises, deletedAnswers }
+     *
+     * 只能删自己建的课：先拿课堂的 teacher_id 和请求里的 teacherId 比，再动数据。
+     * 删除顺序是 answer → exercise → checkin → classroom，整段放在一个事务里，
+     * 中途失败整体回滚，不会出现"课还在、题没了"的半截状态。
+     */
+    @DeleteMapping("/{id}")
+    @Transactional(rollbackFor = Exception.class)
+    public Result delete(@PathVariable Long id,
+                         @RequestParam(required = false) Long teacherId) {
+        if (teacherId == null) {
+            return Result.error("老师 id 不能为空，请重新登录");
+        }
+
+        Classroom classroom = classroomMapper.selectById(id);
+        if (classroom == null) {
+            return Result.error("课堂不存在，可能已经被删了");
+        }
+        if (!teacherId.equals(classroom.getTeacherId())) {
+            return Result.error("只能删自己建的课堂");
+        }
+
+        // 1. 先找出这堂课的所有题目。答题表只有 exercise_id，没有课堂字段，
+        //    所以要先按课堂查题，再按题 id 删答题。
+        QueryWrapper<Exercise> exerciseQuery = new QueryWrapper<>();
+        exerciseQuery.eq("classroom_id", id);
+        List<Exercise> exercises = exerciseMapper.selectList(exerciseQuery);
+
+        List<Long> exerciseIds = new ArrayList<>();
+        for (Exercise one : exercises) {
+            exerciseIds.add(one.getId());
+        }
+
+        long deletedAnswers = 0;
+        if (!exerciseIds.isEmpty()) {
+            QueryWrapper<Answer> answerQuery = new QueryWrapper<>();
+            answerQuery.in("exercise_id", exerciseIds);
+            Long answerCount = answerMapper.selectCount(answerQuery);
+            deletedAnswers = answerCount == null ? 0 : answerCount;
+            answerMapper.delete(answerQuery);
+        }
+
+        // 2. 删题目（上一步已经把它们的答题记录清掉了）
+        QueryWrapper<Exercise> exerciseDelete = new QueryWrapper<>();
+        exerciseDelete.eq("classroom_id", id);
+        Long exerciseCount = exerciseMapper.selectCount(exerciseDelete);
+        long deletedExercises = exerciseCount == null ? 0 : exerciseCount;
+        exerciseMapper.delete(exerciseDelete);
+
+        // 3. 删签到
+        QueryWrapper<Checkin> checkinQuery = new QueryWrapper<>();
+        checkinQuery.eq("classroom_id", id);
+        Long checkinCount = checkinMapper.selectCount(checkinQuery);
+        long deletedCheckins = checkinCount == null ? 0 : checkinCount;
+        checkinMapper.delete(checkinQuery);
+
+        // 4. 最后删课堂本身
+        classroomMapper.deleteById(id);
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("deletedCheckins", deletedCheckins);
+        data.put("deletedExercises", deletedExercises);
+        data.put("deletedAnswers", deletedAnswers);
+        return Result.ok("删除成功", data);
     }
 
     // ---------------- 私有工具方法 ----------------

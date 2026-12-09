@@ -56,6 +56,54 @@
       color: #a33;
     }
 
+    .summary-rates {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .summary-metric {
+      min-width: 0;
+      padding: 12px;
+      background: #f5f7fa;
+      border-radius: 6px;
+    }
+
+    .summary-metric p {
+      margin: 6px 0 0;
+    }
+
+    .summary-metric strong {
+      font-size: 20px;
+    }
+
+    .summary-progress {
+      display: block;
+      width: 100%;
+      height: 12px;
+      margin-top: 6px;
+      accent-color: #1a73e8;
+    }
+
+    .option-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .option-list li {
+      display: grid;
+      grid-template-columns: 1.5rem minmax(0, 1fr) minmax(3rem, auto);
+      gap: 10px;
+      align-items: center;
+      margin: 8px 0;
+    }
+
+    .option-list progress {
+      margin: 0;
+    }
+
     .table-scroll {
       margin-top: 12px;
       overflow-x: auto;
@@ -85,7 +133,8 @@
     }
 
     @media (max-width: 640px) {
-      .filter-grid {
+      .filter-grid,
+      .summary-rates {
         grid-template-columns: minmax(0, 1fr);
       }
     }
@@ -151,6 +200,29 @@
     </fieldset>
   </form>
 
+  <section class="card" aria-labelledby="summaryTitle">
+    <h2 id="summaryTitle">统计图表</h2>
+    <p class="preview-status" id="summaryStatus" role="status">预览报表后，在这里查看当前筛选结果的统计。</p>
+    <div id="summaryCharts" hidden>
+      <div class="summary-rates">
+        <div class="summary-metric">
+          <span id="checkinRateLabel">签到率</span>
+          <p><strong id="checkinRate"></strong></p>
+          <progress class="summary-progress" id="checkinProgress" max="100" aria-labelledby="checkinRateLabel"></progress>
+          <p id="checkinDetail"></p>
+        </div>
+        <div class="summary-metric">
+          <span id="correctRateLabel">答题正确率</span>
+          <p><strong id="correctRate"></strong></p>
+          <progress class="summary-progress" id="correctProgress" max="100" aria-labelledby="correctRateLabel"></progress>
+          <p id="correctDetail"></p>
+        </div>
+      </div>
+      <h3>选项分布</h3>
+      <ul class="option-list" id="summaryOptions"></ul>
+    </div>
+  </section>
+
   <section class="card" aria-labelledby="previewTitle">
     <h2 id="previewTitle">预览结果</h2>
     <p class="preview-status" id="reportStatus" role="status">请选择课堂并预览报表。</p>
@@ -184,6 +256,9 @@
   const listHint = document.getElementById('listHint');
   const previewButton = document.getElementById('previewButton');
   const exportButton = document.getElementById('exportButton');
+  const summaryStatus = document.getElementById('summaryStatus');
+  const summaryCharts = document.getElementById('summaryCharts');
+  const summaryOptions = document.getElementById('summaryOptions');
   const reportStatus = document.getElementById('reportStatus');
   const tableScroll = document.getElementById('tableScroll');
   const reportRows = document.getElementById('reportRows');
@@ -270,7 +345,50 @@
     exportButton.disabled = true;
     tableScroll.hidden = true;
     reportRows.replaceChildren();
+    summaryCharts.hidden = true;
+    summaryStatus.classList.remove('status-error');
+    summaryStatus.textContent = '预览报表后，在这里查看当前筛选结果的统计。';
     setStatus('请预览当前筛选条件。');
+  }
+
+  function renderSummary(result) {
+    if (result.code !== 200 || !result.data) {
+      summaryStatus.classList.add('status-error');
+      summaryStatus.textContent = result.msg || '统计读取失败，请重新预览。';
+      return;
+    }
+
+    const data = result.data;
+    document.getElementById('checkinRate').textContent = data.checkinRate + '%';
+    document.getElementById('checkinProgress').value = data.checkinRate;
+    document.getElementById('checkinDetail').textContent =
+      '签到 ' + data.checkinCount + ' 人 / 系统学生 ' + data.studentCount + ' 人';
+    document.getElementById('correctRate').textContent = data.correctRate + '%';
+    document.getElementById('correctProgress').value = data.correctRate;
+    document.getElementById('correctDetail').textContent =
+      '答对 ' + data.correctCount + ' 条 / 答题 ' + data.answerCount + ' 条';
+
+    const choices = document.createDocumentFragment();
+    for (const option of ['A', 'B', 'C', 'D']) {
+      const count = data.optionCount[option];
+      const row = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = option;
+      const bar = document.createElement('progress');
+      bar.className = 'summary-progress';
+      bar.max = data.answerCount || 1;
+      bar.value = count;
+      bar.setAttribute('aria-hidden', 'true');
+      const detail = document.createElement('span');
+      detail.textContent = count + ' 次';
+      row.append(label, bar, detail);
+      choices.appendChild(row);
+    }
+    summaryOptions.replaceChildren(choices);
+    summaryStatus.textContent = data.checkinCount || data.answerCount
+      ? '统计按当前筛选结果计算，签到率以系统学生总数为基数。'
+      : '当前筛选条件下暂无签到或答题数据。';
+    summaryCharts.hidden = false;
   }
 
   function formatTime(value) {
@@ -307,9 +425,14 @@
     filters.disabled = true;
     previewButton.textContent = '正在读取…';
     setStatus('正在读取报表数据…');
+    summaryStatus.textContent = '正在读取统计…';
 
     try {
-      const result = await myFetch('/api/report/list?' + params, 'GET');
+      const [result, summaryResult] = await Promise.all([
+        myFetch('/api/report/list?' + params, 'GET'),
+        myFetch('/api/report/summary?' + params, 'GET')
+      ]);
+      renderSummary(summaryResult);
       if (result.code !== 200 || !Array.isArray(result.data)) {
         setStatus(result.code === 200 ? '报表数据格式不正确。' : result.msg || '报表读取失败。', true);
         return;
