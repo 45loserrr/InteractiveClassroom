@@ -5,9 +5,12 @@ import com.classroom.common.Result;
 import com.classroom.entity.User;
 import com.classroom.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
@@ -94,5 +97,69 @@ public class AuthController {
         userMapper.insert(newUser);
 
         return Result.ok("注册成功", null);
+    }
+
+    /**
+     * 个人中心：查看自己的资料。
+     * GET /api/auth/profile?userId=1
+     */
+    @GetMapping("/profile")
+    public Result profile(@RequestParam(required = false) Long userId) {
+        if (userId == null || userId <= 0) {
+            return Result.error("用户 id 不正确");
+        }
+
+        User dbUser = userMapper.selectById(userId);
+        if (dbUser == null) {
+            return Result.error("用户不存在");
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("id", dbUser.getId());
+        data.put("username", dbUser.getUsername());
+        data.put("realName", dbUser.getRealName());
+        data.put("role", dbUser.getRole());
+        return Result.ok(data);
+    }
+
+    /** 个人中心修改密码的请求体 */
+    public record PasswordRequest(Long userId, String oldPassword, String newPassword) {
+    }
+
+    /**
+     * 个人中心：修改密码。
+     * PUT /api/auth/password
+     */
+    @PutMapping("/password")
+    public Result changePassword(@RequestBody(required = false) PasswordRequest req) {
+        if (req == null || req.userId() == null || req.userId() <= 0) {
+            return Result.error("用户 id 不正确");
+        }
+
+        String oldPassword = req.oldPassword() == null ? "" : req.oldPassword();
+        String newPassword = req.newPassword() == null ? "" : req.newPassword();
+        if (oldPassword.isEmpty() || newPassword.isEmpty()) {
+            return Result.error("原密码和新密码都不能为空");
+        }
+        if (newPassword.length() < 6 || newPassword.length() > 20) {
+            return Result.error("新密码长度要在 6 到 20 位之间");
+        }
+        if (newPassword.equals(oldPassword)) {
+            return Result.error("新密码不能和原密码一样");
+        }
+
+        User dbUser = userMapper.selectById(req.userId());
+        if (dbUser == null) {
+            return Result.error("用户不存在");
+        }
+        if (!oldPassword.equals(dbUser.getPassword())) {
+            return Result.error("原密码不正确");
+        }
+
+        User update = new User();
+        update.setId(dbUser.getId());
+        update.setPassword(newPassword);
+        userMapper.updateById(update);
+        return Result.ok("密码修改成功", null);
     }
 }
