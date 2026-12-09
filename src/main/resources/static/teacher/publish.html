@@ -5,6 +5,109 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>发题 - 移动互动课堂</title>
   <link rel="stylesheet" href="/css/common.css">
+  <style>
+    /* 只作用于本页面 */
+    .option-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .option-letter {
+      width: 28px;
+      height: 28px;
+      line-height: 26px;
+      text-align: center;
+      border: 1px solid #b9cef0;
+      border-radius: 50%;
+      color: #1a4f9c;
+      font-weight: bold;
+      flex: none;
+    }
+    .option-row .input {
+      flex: 1;
+    }
+    .answer-line {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .answer-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      cursor: pointer;
+      background: #fafafa;
+    }
+    .answer-item.checked {
+      border-color: #1a73e8;
+      background: #eef5ff;
+      color: #1a4f9c;
+    }
+    .title-cell {
+      max-width: 320px;
+      word-break: break-all;
+    }
+    .option-cell {
+      color: #555;
+      font-size: 13px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    /* 题库管理区域 */
+    .bank-filter {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+    .bank-filter .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .bank-filter .field label {
+      font-size: 13px;
+      color: #555;
+    }
+    .bank-filter .input {
+      width: 200px;
+    }
+    .bank-row {
+      cursor: pointer;
+    }
+    .bank-row.picked {
+      background: #eef5ff;
+    }
+    .bank-title-cell {
+      min-width: 120px;
+      max-width: 300px;
+      word-break: break-all;
+    }
+    .answer-cell {
+      font-weight: bold;
+      color: #1a7f37;
+      text-align: center;
+    }
+    .copy-bar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed #ddd;
+    }
+    .copy-bar .input {
+      width: 240px;
+    }
+  </style>
 </head>
 <body>
 
@@ -13,7 +116,7 @@
   <div class="links">
     <a href="/teacher/">建课</a>
     <a href="/teacher/publish.html" class="active">发题</a>
-    <a href="/screen/" target="_blank">大屏</a>
+    <a href="/screen/" id="screenLink" target="_blank">大屏</a>
     <a href="/report/">数据导出</a>
     <span class="user" id="userName"></span>
     <a href="javascript:logout()">退出</a>
@@ -22,13 +125,572 @@
 
 <div class="container">
   <h1 class="page-title">发题</h1>
+
+  <div class="card">
+    <h2>选择课堂</h2>
+    <div class="form-row">
+      <label for="classroomSelect">要发到哪节课</label>
+      <select class="input" id="classroomSelect" onchange="onClassroomChange()">
+      </select>
+    </div>
+    <p class="notice" id="noClassroomTip" style="display: none;">
+      你还没有建过课，先去 <a href="/teacher/">建课页</a> 建一节再回来发题。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>新题目</h2>
+
+    <div class="form-row">
+      <label for="title">题干</label>
+      <textarea class="input" id="title" maxlength="500" placeholder="例如：HTTP 协议默认端口是？"></textarea>
+    </div>
+
+    <div class="form-row">
+      <label>选项（四个都要填）</label>
+      <div class="option-row">
+        <span class="option-letter">A</span>
+        <input class="input" id="optionA" type="text" maxlength="100" placeholder="例如：80">
+      </div>
+      <div class="option-row">
+        <span class="option-letter">B</span>
+        <input class="input" id="optionB" type="text" maxlength="100" placeholder="例如：443">
+      </div>
+      <div class="option-row">
+        <span class="option-letter">C</span>
+        <input class="input" id="optionC" type="text" maxlength="100" placeholder="例如：8080">
+      </div>
+      <div class="option-row">
+        <span class="option-letter">D</span>
+        <input class="input" id="optionD" type="text" maxlength="100" placeholder="例如：3306">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <label>正确答案</label>
+      <div class="answer-line" id="answerLine">
+        <label class="answer-item" onclick="pickAnswer('A')">
+          <input type="radio" name="answer" value="A" id="ansA" onchange="syncAnswer()"> A
+        </label>
+        <label class="answer-item" onclick="pickAnswer('B')">
+          <input type="radio" name="answer" value="B" id="ansB" onchange="syncAnswer()"> B
+        </label>
+        <label class="answer-item" onclick="pickAnswer('C')">
+          <input type="radio" name="answer" value="C" id="ansC" onchange="syncAnswer()"> C
+        </label>
+        <label class="answer-item" onclick="pickAnswer('D')">
+          <input type="radio" name="answer" value="D" id="ansD" onchange="syncAnswer()"> D
+        </label>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="publishBtn" onclick="publishExercise()">发布题目</button>
+    </div>
+    <div class="notice notice-ok" id="publishTip" style="display: none; margin-top: 12px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>本课堂已发的题目</h2>
+    <table class="table">
+      <thead>
+      <tr>
+        <th style="width: 60px;">#</th>
+        <th>题干</th>
+        <th style="width: 320px;">选项</th>
+      </tr>
+      </thead>
+      <tbody id="listBody"></tbody>
+    </table>
+    <p class="muted" id="emptyTip" style="margin-top: 10px;">正在加载…</p>
+  </div>
+
+  <div class="card" id="bankCard">
+    <h2>题库管理</h2>
+
+    <div class="bank-filter" style="margin-top: 12px;">
+      <div class="field">
+        <label for="bankClassroom">课堂</label>
+        <select class="input" id="bankClassroom" onchange="loadBank()">
+          <option value="">全部课堂</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="bankKeyword">题干关键词</label>
+        <input class="input" id="bankKeyword" type="text" maxlength="50" placeholder="例如：端口"
+               onkeydown="if(event.key==='Enter'){loadBank();}">
+      </div>
+      <button class="btn btn-primary" id="bankSearchBtn" onclick="loadBank()">查询</button>
+      <button class="btn" onclick="resetBankFilter()">重置</button>
+    </div>
+
+    <table class="table" style="margin-top: 14px;">
+      <thead>
+      <tr>
+        <th style="width: 44px;">选</th>
+        <th style="width: 44px;">#</th>
+        <th style="width: 110px;">课堂</th>
+        <th>题干</th>
+        <th style="width: 190px;">选项</th>
+        <th style="width: 56px;">答案</th>
+      </tr>
+      </thead>
+      <tbody id="bankBody"></tbody>
+    </table>
+    <p class="muted" id="bankEmptyTip" style="margin-top: 10px;">正在加载…</p>
+
+    <div class="copy-bar">
+      <span>把勾选的题复制到：</span>
+      <select class="input" id="copyTarget">
+        <option value="">选一节课</option>
+      </select>
+      <button class="btn btn-primary" id="copyBtn" onclick="copyExercise()">复制这道题</button>
+    </div>
+    <div class="notice notice-ok" id="copyResultTip" style="display: none; margin-top: 12px;"></div>
+  </div>
 </div>
 
 <script src="/js/common.js"></script>
 <script>
   var user = checkLogin('teacher');
-  if (user) {
-    fillUser();
+  if (!user) {
+    throw new Error('未登录或不是老师');
+  }
+  fillUser();
+
+  var selectedClassroomId = 0;
+  var publishBtn = document.getElementById('publishBtn');
+  var publishing = false;
+
+  // 题库相关状态
+  var allClassrooms = [];
+  var bankRows = [];
+  var pickedExerciseId = 0;
+  var copying = false;
+
+  init();
+
+  async function init() {
+    // 先加载课堂下拉框，再按当前选中课堂加载题目
+    await loadClassrooms();
+    await loadBank();
+  }
+
+  async function loadClassrooms() {
+    var res = await myFetch('/api/classroom/list?teacherId=' + user.userId, 'GET');
+    if (res.code !== 200) {
+      return;
+    }
+
+    var rows = res.data || [];
+    allClassrooms = rows;
+    var select = document.getElementById('classroomSelect');
+    var tip = document.getElementById('noClassroomTip');
+
+    if (rows.length === 0) {
+      select.innerHTML = '<option value="">（还没有课堂）</option>';
+      select.disabled = true;
+      tip.style.display = 'block';
+      publishBtn.disabled = true;
+      document.getElementById('emptyTip').innerText = '还没有课堂，先建课。';
+      document.getElementById('bankEmptyTip').innerText = '还没有课堂，先建课。';
+      return;
+    }
+
+    tip.style.display = 'none';
+    publishBtn.disabled = false;
+    select.disabled = false;
+
+    // 默认选中：地址栏 classroomId > 上次用的课堂 > 第一节课
+    var fromUrl = Number(getQuery('classroomId') || 0);
+    var fromStorage = Number(localStorage.getItem('classroomId') || 0);
+    var picked = 0;
+
+    var html = '';
+    var ids = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var label = row.name + '（口令 ' + row.code + '）';
+      html += '<option value="' + row.id + '">' + escapeHtml(label) + '</option>';
+      ids.push(row.id);
+    }
+
+    // 优先级：地址栏 classroomId > 上次用过的课堂 > 列表第一节课
+    if (ids.indexOf(fromUrl) >= 0) {
+      picked = fromUrl;
+    } else if (ids.indexOf(fromStorage) >= 0) {
+      picked = fromStorage;
+    } else {
+      picked = ids[0];
+    }
+
+    select.innerHTML = html;
+    select.value = String(picked);
+    selectedClassroomId = picked;
+    localStorage.setItem('classroomId', picked);
+
+    buildBankClassroomSelect(rows);
+    buildCopyTargetSelect(rows);
+    updateScreenLink();
+
+    await loadExercises();
+  }
+
+  function onClassroomChange() {
+    var select = document.getElementById('classroomSelect');
+    selectedClassroomId = Number(select.value || 0);
+    if (selectedClassroomId) {
+      localStorage.setItem('classroomId', selectedClassroomId);
+    }
+    document.getElementById('publishTip').style.display = 'none';
+    updateScreenLink();
+    loadExercises();
+  }
+
+  // 大屏链接带上当前课堂 id，避免大屏读到上一节课的 localStorage
+  function updateScreenLink() {
+    var link = document.getElementById('screenLink');
+    if (selectedClassroomId) {
+      link.href = '/screen/?classroomId=' + selectedClassroomId;
+    } else {
+      link.href = '/screen/';
+    }
+  }
+
+  async function loadExercises() {
+    var tbody = document.getElementById('listBody');
+    var emptyTip = document.getElementById('emptyTip');
+
+    if (!selectedClassroomId) {
+      tbody.innerHTML = '';
+      emptyTip.innerText = '先选一节课。';
+      return;
+    }
+
+    var res = await myFetch('/api/exercise/list?classroomId=' + selectedClassroomId, 'GET');
+    if (res.code !== 200) {
+      return;
+    }
+
+    var rows = res.data || [];
+    if (rows.length === 0) {
+      tbody.innerHTML = '';
+      emptyTip.innerText = '这节课还没发过题，发一道试试。';
+      return;
+    }
+
+    emptyTip.innerText = '共 ' + rows.length + ' 道题。';
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var options = (row.options || '').split('|').join('   ');
+      html += '<tr>' +
+        '<td>' + row.id + '</td>' +
+        '<td class="title-cell">' + escapeHtml(row.title) + '</td>' +
+        '<td class="option-cell">' + escapeHtml(options) + '</td>' +
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  // 点整块选答案，视觉上跟着变蓝，避免只点小圆点不好点
+  function pickAnswer(letter) {
+    var radio = document.getElementById('ans' + letter);
+    if (radio) {
+      radio.checked = true;
+      syncAnswer();
+    }
+  }
+
+  function syncAnswer() {
+    var letters = ['A', 'B', 'C', 'D'];
+    for (var i = 0; i < letters.length; i++) {
+      var item = document.getElementById('ans' + letters[i]).parentNode;
+      if (document.getElementById('ans' + letters[i]).checked) {
+        item.classList.add('checked');
+      } else {
+        item.classList.remove('checked');
+      }
+    }
+  }
+
+  function getCheckedAnswer() {
+    var letters = ['A', 'B', 'C', 'D'];
+    for (var i = 0; i < letters.length; i++) {
+      if (document.getElementById('ans' + letters[i]).checked) {
+        return letters[i];
+      }
+    }
+    return '';
+  }
+
+  async function publishExercise() {
+    if (publishing) {
+      return;
+    }
+    if (!selectedClassroomId) {
+      alert('先选一节课');
+      return;
+    }
+
+    var title = document.getElementById('title').value.trim();
+    if (!title) {
+      alert('题干不能为空');
+      document.getElementById('title').focus();
+      return;
+    }
+
+    var letters = ['A', 'B', 'C', 'D'];
+    var options = [];
+    for (var i = 0; i < letters.length; i++) {
+      var letter = letters[i];
+      var value = document.getElementById('option' + letter).value.trim();
+      if (!value) {
+        alert('选项 ' + letter + ' 还没填，四个选项都要填');
+        document.getElementById('option' + letter).focus();
+        return;
+      }
+      options.push(letter + '.' + value);
+    }
+    // 契约规定选项用竖线拼成一个字符串
+    var optionsText = options.join('|');
+
+    var answer = getCheckedAnswer();
+    if (!answer) {
+      alert('请选一个正确答案');
+      return;
+    }
+
+    // 防连点
+    publishing = true;
+    publishBtn.disabled = true;
+    publishBtn.innerText = '发布中…';
+
+    var res = await myFetch('/api/exercise', 'POST', {
+      classroomId: selectedClassroomId,
+      title: title,
+      options: optionsText,
+      answer: answer
+    });
+
+    publishing = false;
+    publishBtn.disabled = false;
+    publishBtn.innerText = '发布题目';
+
+    if (res.code !== 200) {
+      return;
+    }
+
+    var tip = document.getElementById('publishTip');
+    tip.className = 'notice notice-ok';
+    tip.innerText = '发布成功，题目 id 是 ' + res.data.id + '，学生答题页刷新就能看到。';
+    tip.style.display = 'block';
+
+    // 清空刚填的内容，课堂选择保留，方便连着发下一题
+    document.getElementById('title').value = '';
+    for (var j = 0; j < letters.length; j++) {
+      document.getElementById('option' + letters[j]).value = '';
+    }
+    for (var k = 0; k < letters.length; k++) {
+      document.getElementById('ans' + letters[k]).checked = false;
+    }
+    syncAnswer();
+
+    loadExercises();
+    loadBank();
+  }
+
+  // ---------------- 题库管理 ----------------
+
+  function buildBankClassroomSelect(rows) {
+    var select = document.getElementById('bankClassroom');
+    var html = '<option value="">全部课堂</option>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<option value="' + rows[i].id + '">' + escapeHtml(rows[i].name) + '</option>';
+    }
+    select.innerHTML = html;
+    select.value = '';
+  }
+
+  function buildCopyTargetSelect(rows) {
+    var select = document.getElementById('copyTarget');
+    var current = 0;
+    if (rows.length > 1) {
+      // 默认选一节不是当前课堂的，省得老师每次都要改
+      current = rows[0].id === selectedClassroomId ? rows[1].id : rows[0].id;
+    } else if (rows.length === 1) {
+      current = rows[0].id;
+    }
+    var html = '<option value="">选一节课</option>';
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var mark = row.id === selectedClassroomId ? '（当前课堂）' : '';
+      html += '<option value="' + row.id + '">' + escapeHtml(row.name + mark) + '</option>';
+    }
+    select.innerHTML = html;
+    select.value = current ? String(current) : '';
+  }
+
+  function resetBankFilter() {
+    document.getElementById('bankKeyword').value = '';
+    document.getElementById('bankClassroom').value = '';
+    loadBank();
+  }
+
+  async function loadBank() {
+    var classroomId = document.getElementById('bankClassroom').value;
+    var keyword = document.getElementById('bankKeyword').value.trim();
+
+    var url = '/api/exercise/bank?teacherId=' + user.userId;
+    if (classroomId) {
+      url += '&classroomId=' + classroomId;
+    }
+    if (keyword) {
+      url += '&keyword=' + encodeURIComponent(keyword);
+    }
+
+    var emptyTip = document.getElementById('bankEmptyTip');
+    emptyTip.innerText = '正在加载…';
+
+    var res = await myFetch(url, 'GET');
+    if (res.code !== 200) {
+      emptyTip.innerText = '加载失败，刷新页面再试。';
+      return;
+    }
+
+    bankRows = res.data || [];
+    pickedExerciseId = 0;
+
+    var tbody = document.getElementById('bankBody');
+    if (bankRows.length === 0) {
+      tbody.innerHTML = '';
+      if (!classroomId && !keyword) {
+        emptyTip.innerText = '题库还是空的，先在上面发一道题。';
+      } else {
+        emptyTip.innerText = '没找到符合条件的题目，换个关键词或课堂试试。';
+      }
+      return;
+    }
+
+    emptyTip.innerText = '共 ' + bankRows.length + ' 道题，勾一道再选目标课堂复制。';
+
+    var html = '';
+    for (var i = 0; i < bankRows.length; i++) {
+      var row = bankRows[i];
+      var options = (row.options || '').split('|').join('   ');
+      html += '<tr class="bank-row" id="bankRow' + row.id + '" onclick="pickBankRow(' + row.id + ')">' +
+        '<td style="text-align:center;"><input type="radio" name="bankPick" id="bankPick' + row.id +
+        '" value="' + row.id + '" onclick="event.stopPropagation();pickBankRow(' + row.id + ')"></td>' +
+        '<td>' + row.id + '</td>' +
+        '<td>' + escapeHtml(row.classroomName || ('课堂 ' + row.classroomId)) + '</td>' +
+        '<td class="bank-title-cell">' + escapeHtml(row.title) + '</td>' +
+        '<td class="option-cell">' + escapeHtml(options) + '</td>' +
+        '<td class="answer-cell">' + escapeHtml(row.answer || '') + '</td>' +
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  // 点整行选中，radio 也跟着勾上；只允许选一道
+  function pickBankRow(exerciseId) {
+    var rows = document.querySelectorAll('.bank-row');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].classList.remove('picked');
+    }
+    var row = document.getElementById('bankRow' + exerciseId);
+    if (row) {
+      row.classList.add('picked');
+    }
+    var radio = document.getElementById('bankPick' + exerciseId);
+    if (radio) {
+      radio.checked = true;
+    }
+    pickedExerciseId = exerciseId;
+  }
+
+  async function copyExercise() {
+    if (copying) {
+      return;
+    }
+    if (!pickedExerciseId) {
+      alert('先勾一道要复制的题');
+      return;
+    }
+
+    var target = Number(document.getElementById('copyTarget').value || 0);
+    if (!target) {
+      alert('先选要复制到哪一节课');
+      return;
+    }
+    // 判断依据是"这道题原本在哪节课"，不是"当前正在发题的课堂"，
+    // 否则题从别的课堂复制到当前课堂会被误拦
+    var pickedRow = null;
+    for (var i = 0; i < bankRows.length; i++) {
+      if (bankRows[i].id === pickedExerciseId) {
+        pickedRow = bankRows[i];
+        break;
+      }
+    }
+    if (pickedRow && pickedRow.classroomId === target) {
+      alert('这道题已经在这节课里了，换一节课再复制');
+      return;
+    }
+
+    // 防连点
+    copying = true;
+    var btn = document.getElementById('copyBtn');
+    btn.disabled = true;
+    btn.innerText = '复制中…';
+
+    var res = await myFetch('/api/exercise/copy', 'POST', {
+      exerciseId: pickedExerciseId,
+      targetClassroomId: target
+    });
+
+    copying = false;
+    btn.disabled = false;
+    btn.innerText = '复制这道题';
+
+    var tip = document.getElementById('copyResultTip');
+    if (res.code === 200) {
+      tip.className = 'notice notice-ok';
+      tip.innerText = '已复制到「' + res.data.classroomName + '」，新题目 id 是 ' + res.data.id +
+        '，答案原样带过去了。';
+      tip.style.display = 'block';
+      pickedExerciseId = 0;
+      loadBank();
+      loadExercises();
+    } else {
+      tip.className = 'notice notice-error';
+      tip.innerText = res.msg || '复制失败，刷新页面再试';
+      tip.style.display = 'block';
+    }
+  }
+
+  function getQuery(name) {
+    var search = location.search.substring(1);
+    if (!search) {
+      return '';
+    }
+    var parts = search.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var pair = parts[i].split('=');
+      if (decodeURIComponent(pair[0]) === name) {
+        return decodeURIComponent(pair[1] || '');
+      }
+    }
+    return '';
+  }
+
+  function escapeHtml(text) {
+    if (text === null || text === undefined) {
+      return '';
+    }
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 </script>
 
