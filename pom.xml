@@ -30,12 +30,6 @@
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
 
-        <!-- WebSocket / STOMP：M5 实时服务模块 -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-websocket</artifactId>
-        </dependency>
-
         <!-- MyBatis-Plus：不用写 SQL 的增删改查 -->
         <dependency>
             <groupId>com.baomidou</groupId>
