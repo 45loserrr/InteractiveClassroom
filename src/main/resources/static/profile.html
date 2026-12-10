@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>个人中心 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <style>
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .profile-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #e5eaf0;
+      margin-bottom: 6px;
+    }
+    .profile-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #eaf2ff;
+      color: #1f4e79;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .profile-name {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .profile-sub {
+      color: #6b7785;
+      font-size: 13px;
+      margin: 0;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 10px 0;
+      border-bottom: 1px dashed #e5eaf0;
+    }
+    .info-row:last-child {
+      border-bottom: none;
+    }
+    .info-label {
+      color: #6b7785;
+    }
+    .info-value {
+      font-weight: 600;
+      text-align: right;
+      word-break: break-all;
+    }
+    .muted {
+      color: #6b7785;
+    }
+    @media (max-width: 760px) {
+      .profile-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a id="homeLink" href="/student/">返回首页</a>
+    <a href="/profile.html" class="active">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1 class="page-title">个人中心</h1>
+
+  <div class="profile-grid">
+    <div class="card">
+      <div class="profile-head">
+        <div class="profile-avatar" id="avatar">我</div>
+        <div>
+          <p class="profile-name" id="profileName">加载中…</p>
+          <p class="profile-sub" id="profileRole">—</p>
+        </div>
+      </div>
+
+      <div class="info-row">
+        <span class="info-label">登录账号</span>
+        <span class="info-value" id="profileUsername">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">真实姓名</span>
+        <span class="info-value" id="profileRealName">—</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">账号角色</span>
+        <span class="info-value" id="profileRoleText">—</span>
+      </div>
+
+      <p class="notice" id="profileStatus" role="status" hidden></p>
+    </div>
+
+    <form class="card" id="passwordForm" novalidate>
+      <h2>修改密码</h2>
+      <p class="muted" style="margin-bottom: 12px;">新密码 6–20 位，修改后请用新密码登录。</p>
+
+      <div class="form-row">
+        <label for="oldPassword">原密码</label>
+        <input class="input" id="oldPassword" type="password" autocomplete="current-password" required>
+      </div>
+
+      <div class="form-row">
+        <label for="newPassword">新密码</label>
+        <input class="input" id="newPassword" type="password" autocomplete="new-password" required>
+      </div>
+
+      <div class="form-row">
+        <label for="confirmPassword">确认新密码</label>
+        <input class="input" id="confirmPassword" type="password" autocomplete="new-password" required>
+      </div>
+
+      <button class="btn btn-primary" id="submitBtn" type="submit">保存新密码</button>
+      <p class="notice" id="passwordStatus" role="status" hidden></p>
+    </form>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin();
+
+  if (user) {
+    fillUser();
+
+    var homeLink = document.getElementById('homeLink');
+    homeLink.href = user.role === 'teacher' ? '/teacher/' : '/student/';
+
+    loadProfile();
+
+    document.getElementById('passwordForm').addEventListener('submit', changePassword);
+  }
+
+  async function loadProfile() {
+    var status = document.getElementById('profileStatus');
+    var res = await myFetch('/api/auth/profile?userId=' + user.userId, 'GET');
+    if (res.code !== 200) {
+      status.className = 'notice notice-error';
+      status.textContent = res.msg || '资料加载失败';
+      status.hidden = false;
+      return;
+    }
+
+    var data = res.data || {};
+    var roleText = data.role === 'teacher' ? '老师' : '学生';
+    var name = data.realName || data.username || '未命名';
+
+    document.getElementById('profileName').textContent = name;
+    document.getElementById('profileRole').textContent = roleText + '账号';
+    document.getElementById('profileUsername').textContent = data.username || '—';
+    document.getElementById('profileRealName').textContent = data.realName || '—';
+    document.getElementById('profileRoleText').textContent = roleText;
+    document.getElementById('avatar').textContent = name.charAt(0);
+    document.title = name + ' - 个人中心';
+  }
+
+  async function changePassword(event) {
+    event.preventDefault();
+
+    var oldPassword = document.getElementById('oldPassword').value;
+    var newPassword = document.getElementById('newPassword').value;
+    var confirmPassword = document.getElementById('confirmPassword').value;
+    var tip = document.getElementById('passwordStatus');
+
+    function showTip(text, ok) {
+      tip.className = 'notice ' + (ok ? 'notice-ok' : 'notice-error');
+      tip.textContent = text;
+      tip.hidden = false;
+    }
+
+    if (!oldPassword || !newPassword || !confirmPassword) {
+      showTip('三个密码框都要填。', false);
+      return;
+    }
+    if (newPassword.length < 6 || newPassword.length > 20) {
+      showTip('新密码长度要在 6 到 20 位之间。', false);
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showTip('两次输入的新密码不一致。', false);
+      return;
+    }
+    if (newPassword === oldPassword) {
+      showTip('新密码不能和原密码一样。', false);
+      return;
+    }
+
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+
+    try {
+      var res = await myFetch('/api/auth/password', 'PUT', {
+        userId: user.userId,
+        oldPassword: oldPassword,
+        newPassword: newPassword
+      });
+
+      if (res.code !== 200) {
+        showTip(res.msg || '密码修改失败。', false);
+        return;
+      }
+
+      showTip('密码修改成功，下次登录请用新密码。', true);
+      document.getElementById('passwordForm').reset();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '保存新密码';
+    }
+  }
+</script>
+
+</body>
+</html>

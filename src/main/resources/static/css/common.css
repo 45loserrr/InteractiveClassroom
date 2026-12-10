@@ -16,51 +16,85 @@ a {
   text-decoration: none;
 }
 
-/* 顶部导航 */
+/* 左侧导航 */
 .navbar {
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 200px;
   background: #1a73e8;
   color: #fff;
-  padding: 10px 20px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 18px 0 14px;
+  z-index: 100;
 }
 
 .navbar .brand {
   font-size: 17px;
   font-weight: bold;
+  padding: 0 20px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .navbar .links {
+  flex: 1;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
-  font-size: 14px;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 10px;
+  overflow-y: auto;
 }
 
 .navbar .links a {
+  display: block;
+  padding: 10px 20px;
   color: #dbeafe;
+  font-size: 14px;
 }
 
 .navbar .links a:hover,
 .navbar .links a.active {
   color: #fff;
-  text-decoration: underline;
+  background: rgba(255, 255, 255, 0.15);
 }
 
 .navbar .user {
+  margin-top: auto;
+  padding: 10px 20px;
   color: #cfe0ff;
   font-size: 13px;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 /* 页面内容 */
 .container {
-  max-width: 960px;
-  margin: 20px auto;
+  max-width: 1080px;
+  margin: 20px auto 20px 232px;
   padding: 0 15px;
+}
+
+/* 大屏等全屏页面不要左侧菜单 */
+.screen-page .navbar {
+  display: none;
+}
+
+.screen-page .container {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 窄屏时菜单收窄 */
+@media (max-width: 760px) {
+  .navbar {
+    width: 150px;
+  }
+  .container {
+    margin-left: 168px;
+  }
 }
 
 .page-title {

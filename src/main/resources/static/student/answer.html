@@ -13,6 +13,7 @@
   <div class="links">
     <a href="/student/">签到</a>
     <a href="/student/answer.html" class="active">答题</a>
+    <a href="/profile.html">个人中心</a>
     <span class="user" id="userName"></span>
     <a href="javascript:logout()">退出</a>
   </div>
@@ -20,8 +21,21 @@
 
 <div class="container">
   <h1 class="page-title">答题</h1>
-  <p class="page-desc">选择答案后提交，对错由系统判定。</p>
-  <div id="list"></div>
+
+  <!-- 三个标签：答题 / 我的记录 / 错题本 -->
+  <div style="margin-bottom:14px;">
+    <button class="btn btn-primary" id="tabAnswer" onclick="showPanel('answer')">答题</button>
+    <button class="btn" id="tabRecord" onclick="showPanel('record')">我的记录</button>
+    <button class="btn" id="tabWrong" onclick="showPanel('wrong')">错题本</button>
+  </div>
+
+  <div id="answerPanel">
+    <p class="page-desc">选择答案后提交，对错由系统判定。</p>
+    <div id="list"></div>
+  </div>
+
+  <div id="recordPanel" style="display:none;"></div>
+  <div id="wrongPanel" style="display:none;"></div>
 </div>
 
 <script src="/js/common.js"></script>
@@ -32,6 +46,28 @@
   } else {
     fillUser();
     loadExercises();
+  }
+
+  // 转义 HTML：题干/选项/记录展示前都要过一遍，防止 < 等字符破坏页面（XSS）
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // 切换「答题 / 我的记录 / 错题本」三个面板
+  function showPanel(name) {
+    document.getElementById('answerPanel').style.display = name === 'answer' ? '' : 'none';
+    document.getElementById('recordPanel').style.display = name === 'record' ? '' : 'none';
+    document.getElementById('wrongPanel').style.display = name === 'wrong' ? '' : 'none';
+    document.getElementById('tabAnswer').className = name === 'answer' ? 'btn btn-primary' : 'btn';
+    document.getElementById('tabRecord').className = name === 'record' ? 'btn btn-primary' : 'btn';
+    document.getElementById('tabWrong').className = name === 'wrong' ? 'btn btn-primary' : 'btn';
+    if (name === 'record') loadMyRecords();
+    if (name === 'wrong') loadWrong();
   }
 
   // 1. 读 classroomId，没有就提示先签到；有就拉题目列表
@@ -56,43 +92,110 @@
     for (var i = 0; i < list.length; i++) {
       var q = list[i];
       html += '<div class="card">';
-      html += '<h2>' + (i + 1) + '. ' + q.title + '</h2>';
+      // 题干转义后再拼进 HTML
+      html += '<h2>' + (i + 1) + '. ' + escapeHtml(q.title) + '</h2>';
       var opts = (q.options || '').split('|');
       for (var j = 0; j < opts.length; j++) {
         // 形如 A.80，取第一个字符当选项值（去掉空格、统一大写）
         var val = opts[j].trim().charAt(0).toUpperCase();
+        // 选项文字转义后再拼进 HTML
         html += '<label class="form-row" style="display:flex;align-items:center;gap:6px;">' +
-                '<input type="radio" name="q' + q.id + '" value="' + val + '"> ' + opts[j] +
+                '<input type="radio" name="q' + q.id + '" value="' + escapeHtml(val) + '"> ' + escapeHtml(opts[j]) +
                 '</label>';
       }
-      html += '<button class="btn btn-primary" onclick="submitAnswer(' + q.id + ')">提交</button>';
+      // 按钮加 id，提交时好禁用；防连点
+      html += '<button id="btn' + q.id + '" class="btn btn-primary" onclick="submitAnswer(' + q.id + ')">提交</button>';
       html += ' <span id="result' + q.id + '"></span>';
       html += '</div>';
     }
     box.innerHTML = html;
   }
 
-  // 2. 提交答案
+  // 2. 提交答案（防连点：提交期间禁用按钮，返回后恢复）
   async function submitAnswer(exerciseId) {
+    var btn = document.getElementById('btn' + exerciseId);
     var checked = document.querySelector('input[name="q' + exerciseId + '"]:checked');
     if (!checked) {
       alert('请先选一个答案');
       return;
     }
-    var res = await myFetch('/api/answer', 'POST', {
-      exerciseId: exerciseId,
-      studentId: Number(localStorage.getItem('userId') || 0),
-      chooseOption: checked.value
-    });
-    if (res.code !== 200) return; // 重复提交等错误，myFetch 已经 alert 过了
+    btn.disabled = true;
+    btn.textContent = '提交中...';
+    try {
+      var res = await myFetch('/api/answer', 'POST', {
+        exerciseId: exerciseId,
+        studentId: Number(localStorage.getItem('userId') || 0),
+        chooseOption: checked.value
+      });
+      if (res.code !== 200) return; // 重复提交等错误，myFetch 已经 alert 过了
 
-    var tip = document.getElementById('result' + exerciseId);
-    if (res.data.correct) {
-      tip.innerHTML = '<span class="tag" style="color:#256d36;background:#eefaf1">答对了！</span>';
-    } else {
-      tip.innerHTML = '<span class="tag" style="color:#a33;background:#fff0f0">答错了，正确答案是 ' +
-                      res.data.rightAnswer + '</span>';
+      var tip = document.getElementById('result' + exerciseId);
+      if (res.data.correct) {
+        tip.innerHTML = '<span class="tag" style="color:#256d36;background:#eefaf1">答对了！</span>';
+      } else {
+        tip.innerHTML = '<span class="tag" style="color:#a33;background:#fff0f0">答错了，正确答案是 ' +
+                        escapeHtml(res.data.rightAnswer) + '</span>';
+      }
+    } finally {
+      btn.disabled = false; // 无论成功失败都恢复按钮
+      btn.textContent = '提交';
     }
+  }
+
+  // 3. 我的答题记录/成绩
+  async function loadMyRecords() {
+    var box = document.getElementById('recordPanel');
+    var studentId = Number(localStorage.getItem('userId') || 0);
+    var res = await myFetch('/api/answer/my?studentId=' + studentId, 'GET');
+    if (res.code !== 200) return;
+
+    var d = res.data || {};
+    var list = d.list || [];
+    var html = '<div class="card"><h2>我的成绩</h2>' +
+               '<p>共答 <b>' + d.total + '</b> 题，答对 <b>' + d.correctCount + '</b> 题，' +
+               '正确率 <b>' + d.rate + '%</b></p></div>';
+    if (list.length === 0) {
+      html += '<div class="notice">你还没有答题记录。</div>';
+    }
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      html += '<div class="card">';
+      // 题干、选项、答案展示前全部转义
+      html += '<h2>' + (i + 1) + '. ' + escapeHtml(r.title) + '</h2>';
+      html += '<p style="color:#666">' + escapeHtml(r.options) + '</p>';
+      html += '<p>你的选择：<b>' + escapeHtml(r.chooseOption) + '</b>　' +
+              '正确答案：<b>' + escapeHtml(r.rightAnswer) + '</b>　' +
+              (r.correct
+                ? '<span style="color:#256d36">正确</span>'
+                : '<span style="color:#a33">错误</span>') + '</p>';
+      html += '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  // 4. 错题本：按当前课堂筛出答错的题
+  async function loadWrong() {
+    var box = document.getElementById('wrongPanel');
+    var studentId = Number(localStorage.getItem('userId') || 0);
+    var classroomId = Number(localStorage.getItem('classroomId') || 0);
+    var res = await myFetch('/api/answer/wrong?studentId=' + studentId + '&classroomId=' + classroomId, 'GET');
+    if (res.code !== 200) return;
+
+    var list = res.data || [];
+    var html = '';
+    if (list.length === 0) {
+      html = '<div class="notice">当前课堂没有错题。</div>';
+    }
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      html += '<div class="card">';
+      html += '<h2>' + (i + 1) + '. ' + escapeHtml(r.title) + '</h2>';
+      html += '<p style="color:#666">' + escapeHtml(r.options) + '</p>';
+      html += '<p>你的选择：<b>' + escapeHtml(r.chooseOption) + '</b>　' +
+              '正确答案：<b>' + escapeHtml(r.rightAnswer) + '</b></p>';
+      html += '</div>';
+    }
+    box.innerHTML = html;
   }
 </script>
 
