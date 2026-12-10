@@ -1,6 +1,13 @@
 
 // ---------- 1. 退出登录 ----------
 window.logout = function () {
+  var token = localStorage.getItem('token');
+  // 告诉后端移除会话（失败也没关系，本地照样清）
+  if (token) {
+    try {
+      fetch('/api/auth/logout', { method: 'POST', headers: { 'token': token } });
+    } catch (e) { /* 忽略 */ }
+  }
   localStorage.removeItem('token');
   localStorage.removeItem('role');
   localStorage.removeItem('realName');
@@ -86,9 +93,69 @@ window.checkLogin = function (needRole) {
 // ---------- 5. 把用户名显示到导航栏 ----------
 window.fillUser = function () {
   var el = document.getElementById('userName');
-  if (!el) {
+  if (el) {
+    var user = getLoginUser();
+    el.innerText = user.realName || user.role || '未登录';
+  }
+  renderMenu();
+};
+
+// ---------- 6. 左侧菜单（按角色从后端取） ----------
+// 页面导航栏里的 <div class="links"> 会被后端菜单替换；
+// 如果接口失败，保留页面里写死的链接作为兜底。
+window.renderMenu = async function () {
+  var box = document.querySelector('.links');
+  if (!box) {
     return;
   }
-  var user = getLoginUser();
-  el.innerText = user.realName || user.role || '未登录';
+  var token = localStorage.getItem('token');
+  if (!token) {
+    return;
+  }
+  try {
+    var response = await fetch('/api/menu/tree', { headers: { 'token': token } });
+    var result = await response.json();
+    if (result.code !== 200 || !Array.isArray(result.data)) {
+      return;
+    }
+    var current = location.pathname;
+    // 保留原来的“用户名”和“退出”两个元素，把中间换成后端菜单
+    var keep = [];
+    for (var k = 0; k < box.children.length; k++) {
+      var node = box.children[k];
+      if (node.id === 'userName' || (node.tagName === 'A' && (node.getAttribute('href') || '').indexOf('logout') >= 0)) {
+        keep.push(node);
+      }
+    }
+    var html = '';
+    for (var i = 0; i < result.data.length; i++) {
+      var item = result.data[i];
+      var href = item.path;
+      // 大屏入口自动带上当前课堂 id，避免打开后停在上节课
+      if (href.indexOf('/screen/') === 0) {
+        var cid = localStorage.getItem('classroomId');
+        if (cid) {
+          href += '?classroomId=' + cid;
+        }
+      }
+      var active = current === item.path || current.indexOf(item.path) === 0 ? ' active' : '';
+      html += '<a href="' + href + '" class="menu-item' + active + '">' + escapeHtml(item.name) + '</a>';
+    }
+    box.innerHTML = html;
+    for (var j = 0; j < keep.length; j++) {
+      box.appendChild(keep[j]);
+    }
+  } catch (e) {
+    // 网络错误用页面里的静态菜单
+  }
+};
+
+// ---------- 7. HTML 转义 ----------
+window.escapeHtml = function (s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 };

@@ -13,6 +13,7 @@
   <div class="links">
     <a href="/student/">签到</a>
     <a href="/student/answer.html" class="active">答题</a>
+    <a href="/profile.html">个人中心</a>
     <span class="user" id="userName"></span>
     <a href="javascript:logout()">退出</a>
   </div>
@@ -21,10 +22,11 @@
 <div class="container">
   <h1 class="page-title">答题</h1>
 
-  <!-- 两个标签：答题 / 我的记录 -->
+  <!-- 三个标签：答题 / 我的记录 / 错题本 -->
   <div style="margin-bottom:14px;">
     <button class="btn btn-primary" id="tabAnswer" onclick="showPanel('answer')">答题</button>
     <button class="btn" id="tabRecord" onclick="showPanel('record')">我的记录</button>
+    <button class="btn" id="tabWrong" onclick="showPanel('wrong')">错题本</button>
   </div>
 
   <div id="answerPanel">
@@ -33,6 +35,7 @@
   </div>
 
   <div id="recordPanel" style="display:none;"></div>
+  <div id="wrongPanel" style="display:none;"></div>
 </div>
 
 <script src="/js/common.js"></script>
@@ -55,13 +58,16 @@
       .replace(/'/g, '&#39;');
   }
 
-  // 切换「答题 / 我的记录」两个面板
+  // 切换「答题 / 我的记录 / 错题本」三个面板
   function showPanel(name) {
     document.getElementById('answerPanel').style.display = name === 'answer' ? '' : 'none';
     document.getElementById('recordPanel').style.display = name === 'record' ? '' : 'none';
+    document.getElementById('wrongPanel').style.display = name === 'wrong' ? '' : 'none';
     document.getElementById('tabAnswer').className = name === 'answer' ? 'btn btn-primary' : 'btn';
     document.getElementById('tabRecord').className = name === 'record' ? 'btn btn-primary' : 'btn';
+    document.getElementById('tabWrong').className = name === 'wrong' ? 'btn btn-primary' : 'btn';
     if (name === 'record') loadMyRecords();
+    if (name === 'wrong') loadWrong();
   }
 
   // 1. 读 classroomId，没有就提示先签到；有就拉题目列表
@@ -162,6 +168,31 @@
               (r.correct
                 ? '<span style="color:#256d36">正确</span>'
                 : '<span style="color:#a33">错误</span>') + '</p>';
+      html += '</div>';
+    }
+    box.innerHTML = html;
+  }
+
+  // 4. 错题本：按当前课堂筛出答错的题
+  async function loadWrong() {
+    var box = document.getElementById('wrongPanel');
+    var studentId = Number(localStorage.getItem('userId') || 0);
+    var classroomId = Number(localStorage.getItem('classroomId') || 0);
+    var res = await myFetch('/api/answer/wrong?studentId=' + studentId + '&classroomId=' + classroomId, 'GET');
+    if (res.code !== 200) return;
+
+    var list = res.data || [];
+    var html = '';
+    if (list.length === 0) {
+      html = '<div class="notice">当前课堂没有错题。</div>';
+    }
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      html += '<div class="card">';
+      html += '<h2>' + (i + 1) + '. ' + escapeHtml(r.title) + '</h2>';
+      html += '<p style="color:#666">' + escapeHtml(r.options) + '</p>';
+      html += '<p>你的选择：<b>' + escapeHtml(r.chooseOption) + '</b>　' +
+              '正确答案：<b>' + escapeHtml(r.rightAnswer) + '</b></p>';
       html += '</div>';
     }
     box.innerHTML = html;

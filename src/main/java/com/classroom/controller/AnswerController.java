@@ -126,4 +126,43 @@ public class AnswerController {
         data.put("rate", rate);
         return Result.ok(data);
     }
+
+    // M4 新增：错题本  GET /api/answer/wrong?studentId=2&classroomId=1
+    @GetMapping("/wrong")
+    public Result wrong(@RequestParam Long studentId, @RequestParam Long classroomId) {
+        if (studentId == null || studentId <= 0 || classroomId == null || classroomId <= 0) {
+            return Result.error("参数错误");
+        }
+
+        // 1. 查这个学生的所有答题记录
+        QueryWrapper<Answer> wrapper = new QueryWrapper<>();
+        wrapper.eq("student_id", studentId).orderByAsc("id");
+        List<Answer> answers = answerMapper.selectList(wrapper);
+
+        // 2. 逐条查题目：只留当前课堂、答错的；题目被删就跳过
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Answer answer : answers) {
+            Exercise exercise = exerciseMapper.selectById(answer.getExerciseId());
+            if (exercise == null) {
+                continue;
+            }
+            if (!classroomId.equals(exercise.getClassroomId())) {
+                continue; // 只看当前课堂
+            }
+            String right = exercise.getAnswer();
+            boolean correct = right != null && right.equalsIgnoreCase(answer.getChooseOption());
+            if (correct) {
+                continue; // 答对的不进错题本
+            }
+
+            Map<String, Object> item = new HashMap<>();
+            item.put("exerciseId", exercise.getId());
+            item.put("title", exercise.getTitle());
+            item.put("options", exercise.getOptions());
+            item.put("chooseOption", answer.getChooseOption());
+            item.put("rightAnswer", right);
+            list.add(item);
+        }
+        return Result.ok(list);
+    }
 }

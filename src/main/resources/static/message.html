@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>消息与待办 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/publish.html">发题</a>
+    <a href="/screen/" target="_blank">大屏</a>
+    <a href="/report/">数据导出</a>
+    <a href="/message.html" class="active">消息与待办</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1 class="page-title">消息与待办</h1>
+
+  <div style="margin-bottom:14px;">
+    <button class="btn btn-primary" id="tabMessage" onclick="showTab('message')">我的消息</button>
+    <button class="btn" id="tabTodo" onclick="showTab('todo')">我的待办</button>
+    <button class="btn" id="tabSend" onclick="showTab('send')" hidden>发送消息</button>
+  </div>
+
+  <div id="messagePanel">
+    <div class="card">
+      <h2>我的消息 <span id="unreadBadge" class="tag"></span></h2>
+      <div style="margin-bottom:10px;">
+        <button class="btn" onclick="readAll()">全部标为已读</button>
+      </div>
+      <table class="table">
+        <thead>
+        <tr><th>标题</th><th>发送人</th><th>时间</th><th>状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="messageBody"></tbody>
+      </table>
+      <p class="notice" id="messageTip" hidden></p>
+    </div>
+  </div>
+
+  <div id="todoPanel" style="display:none;">
+    <div class="card">
+      <h2>我的待办</h2>
+      <p class="muted" id="todoStats"></p>
+      <div class="grid">
+        <div class="form-row">
+          <label>标题</label>
+          <input class="input" id="todoTitle" type="text" maxlength="100" placeholder="要做什么">
+        </div>
+        <div class="form-row">
+          <label>截止时间（可选）</label>
+          <input class="input" id="todoDeadline" type="datetime-local">
+        </div>
+        <div class="form-row">
+          <label>内容</label>
+          <textarea class="input" id="todoContent" maxlength="500" placeholder="备注"></textarea>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="addTodo()">添加待办</button>
+      <table class="table" style="margin-top:12px;">
+        <thead>
+        <tr><th>标题</th><th>截止时间</th><th>状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="todoBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="sendPanel" style="display:none;">
+    <div class="card">
+      <h2>发送站内消息（老师）</h2>
+      <div class="form-row">
+        <label>标题</label>
+        <input class="input" id="sendTitle" type="text" maxlength="100">
+      </div>
+      <div class="form-row">
+        <label>内容</label>
+        <textarea class="input" id="sendContent" maxlength="2000"></textarea>
+      </div>
+      <div class="form-row">
+        <label><input type="checkbox" id="sendAll" checked onchange="toggleReceiver()"> 发送给全体学生</label>
+      </div>
+      <div class="form-row" id="receiverRow" style="display:none;">
+        <label>接收人用户 ID（逗号分隔）</label>
+        <input class="input" id="sendIds" type="text" placeholder="例如：2,3,4">
+      </div>
+      <button class="btn btn-primary" onclick="sendMessage()">发送</button>
+      <p class="notice" id="sendTip" hidden></p>
+    </div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin();
+
+  if (user) {
+    fillUser();
+    document.getElementById('tabSend').hidden = user.role !== 'teacher';
+    loadMessages();
+    loadTodos();
+  }
+
+  function showTab(name) {
+    document.getElementById('messagePanel').style.display = name === 'message' ? '' : 'none';
+    document.getElementById('todoPanel').style.display = name === 'todo' ? '' : 'none';
+    document.getElementById('sendPanel').style.display = name === 'send' ? '' : 'none';
+    document.getElementById('tabMessage').className = name === 'message' ? 'btn btn-primary' : 'btn';
+    document.getElementById('tabTodo').className = name === 'todo' ? 'btn btn-primary' : 'btn';
+    document.getElementById('tabSend').className = name === 'send' ? 'btn btn-primary' : 'btn';
+  }
+
+  async function loadMessages() {
+    var res = await myFetch('/api/message/my', 'GET');
+    if (res.code !== 200) return;
+    var rows = res.data || [];
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var m = rows[i];
+      var unread = m.isRead === 1;
+      html += '<tr>' +
+        '<td>' + (unread ? escapeHtml(m.title) : '<b>' + escapeHtml(m.title) + '</b>') + '</td>' +
+        '<td>' + escapeHtml(m.senderName) + '</td>' +
+        '<td>' + m.createTime + '</td>' +
+        '<td>' + (unread ? '<span class="tag">已读</span>' : '<span class="tag" style="color:#a33;background:#fff0f0;">未读</span>') + '</td>' +
+        '<td>' +
+        '<button class="btn" onclick="readMessage(' + m.id + ')">已读</button> ' +
+        '<button class="btn" onclick="removeMessage(' + m.id + ')">删除</button> ' +
+        '<button class="btn" onclick="viewMessage(' + m.id + ')">查看</button>' +
+        '</td>' +
+        '</tr>';
+    }
+    document.getElementById('messageBody').innerHTML = html || '<tr><td colspan="5" class="muted">暂无消息</td></tr>';
+    loadUnread();
+  }
+
+  async function loadUnread() {
+    var res = await myFetch('/api/message/unread', 'GET');
+    if (res.code !== 200) return;
+    var n = res.data || 0;
+    document.getElementById('unreadBadge').innerText = n > 0 ? n + ' 条未读' : '全部已读';
+  }
+
+  async function readMessage(id) {
+    var res = await myFetch('/api/message/' + id + '/read', 'PUT');
+    if (res.code === 200) loadMessages();
+  }
+
+  async function readAll() {
+    var res = await myFetch('/api/message/readAll', 'PUT');
+    if (res.code === 200) loadMessages();
+  }
+
+  async function removeMessage(id) {
+    var res = await myFetch('/api/message/' + id, 'DELETE');
+    if (res.code === 200) loadMessages();
+  }
+
+  function viewMessage(id) {
+    var res = document.querySelectorAll('#messageBody tr');
+    var found = null;
+    var tds = document.getElementById('messageBody').querySelectorAll('tr');
+    // 简单起见：直接从表格里读当前行的标题，弹完整内容用 title 属性
+    alert('点击“已读”后再刷新可看详情。');
+  }
+
+  async function loadTodos() {
+    var res = await myFetch('/api/todo/my', 'GET');
+    if (res.code !== 200) return;
+    var rows = res.data || [];
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var t = rows[i];
+      var done = t.status === 1;
+      html += '<tr>' +
+        '<td>' + (done ? '<s>' + escapeHtml(t.title) + '</s>' : '<b>' + escapeHtml(t.title) + '</b>') + '</td>' +
+        '<td>' + (t.deadline || '') + '</td>' +
+        '<td>' + (done ? '<span class="tag">已完成</span>' : '<span class="tag" style="color:#a33;background:#fff0f0;">未完成</span>') + '</td>' +
+        '<td>' +
+        '<button class="btn" onclick="toggleTodo(' + t.id + ',' + t.status + ')">' + (done ? '标记未完成' : '标记完成') + '</button> ' +
+        '<button class="btn" onclick="removeTodo(' + t.id + ')">删除</button>' +
+        '</td>' +
+        '</tr>';
+    }
+    document.getElementById('todoBody').innerHTML = html || '<tr><td colspan="4" class="muted">暂无待办</td></tr>';
+    var stats = await myFetch('/api/todo/stats', 'GET');
+    if (stats.code === 200) {
+      var d = stats.data;
+      document.getElementById('todoStats').innerText = '共 ' + d.total + ' 条，已完成 ' + d.done + ' 条，未完成 ' + d.undone + ' 条。';
+    }
+  }
+
+  async function addTodo() {
+    var title = document.getElementById('todoTitle').value.trim();
+    if (!title) {
+      alert('标题不能为空');
+      return;
+    }
+    var deadline = document.getElementById('todoDeadline').value;
+    var body = {
+      title: title,
+      content: document.getElementById('todoContent').value.trim(),
+      deadline: deadline ? deadline.replace('T', ' ') + ':00' : null
+    };
+    var res = await myFetch('/api/todo', 'POST', body);
+    if (res.code !== 200) return;
+    document.getElementById('todoTitle').value = '';
+    document.getElementById('todoContent').value = '';
+    document.getElementById('todoDeadline').value = '';
+    loadTodos();
+  }
+
+  async function toggleTodo(id, status) {
+    var res = await myFetch('/api/todo/' + id, 'PUT', { status: status === 1 ? 0 : 1 });
+    if (res.code === 200) loadTodos();
+  }
+
+  async function removeTodo(id) {
+    var res = await myFetch('/api/todo/' + id, 'DELETE');
+    if (res.code === 200) loadTodos();
+  }
+
+  function toggleReceiver() {
+    document.getElementById('receiverRow').style.display =
+      document.getElementById('sendAll').checked ? 'none' : '';
+  }
+
+  async function sendMessage() {
+    var title = document.getElementById('sendTitle').value.trim();
+    var content = document.getElementById('sendContent').value.trim();
+    if (!title || !content) {
+      alert('标题和内容都要填');
+      return;
+    }
+    var body = { title: title, content: content };
+    if (document.getElementById('sendAll').checked) {
+      body.toAllStudents = true;
+    } else {
+      var ids = document.getElementById('sendIds').value.split(',').map(function (s) { return Number(s.trim()); }).filter(Boolean);
+      if (!ids.length) {
+        alert('请填接收人 ID');
+        return;
+      }
+      body.receiverIds = ids;
+    }
+    var res = await myFetch('/api/message/send', 'POST', body);
+    if (res.code !== 200) return;
+    var tip = document.getElementById('sendTip');
+    tip.textContent = res.msg || '发送成功';
+    tip.hidden = false;
+    document.getElementById('sendTitle').value = '';
+    document.getElementById('sendContent').value = '';
+    document.getElementById('sendIds').value = '';
+  }
+</script>
+
+</body>
+</html>

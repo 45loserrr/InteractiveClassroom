@@ -5,6 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>签到 - 移动互动课堂</title>
   <link rel="stylesheet" href="/css/common.css">
+  <style>
+    .checkin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: 12px;
+      margin: 0 0 16px;
+    }
+
+    .checkin-stats .card {
+      margin: 0;
+      padding: 14px 16px;
+    }
+
+    .checkin-stats dt {
+      color: #555;
+      font-size: 13px;
+    }
+
+    .checkin-stats dd {
+      margin: 6px 0 0;
+      font-size: 22px;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .checkin-stats .recent-time {
+      font-size: 17px;
+    }
+
+    .checkin-stats .recent-classroom {
+      margin-top: 4px;
+      color: #555;
+      font-size: 13px;
+      font-weight: 400;
+    }
+  </style>
 </head>
 <body>
 
@@ -13,6 +49,7 @@
   <div class="links">
     <a href="/student/" class="active">签到</a>
     <a id="answerNavLink" href="/student/answer.html">答题</a>
+    <a href="/profile.html">个人中心</a>
     <span class="user" id="userName"></span>
     <a href="javascript:logout()">退出</a>
   </div>
@@ -37,6 +74,25 @@
     <p id="checkinMessage" class="notice" role="status" hidden></p>
     <a id="answerLink" href="/student/answer.html" hidden>去答题</a>
   </form>
+
+  <section aria-label="签到统计">
+    <dl id="checkinStats" class="checkin-stats" aria-busy="true">
+      <div class="card">
+        <dt>总签到</dt>
+        <dd id="statsTotal">—</dd>
+      </div>
+      <div class="card">
+        <dt>本月签到</dt>
+        <dd id="statsMonthCount">—</dd>
+      </div>
+      <div class="card">
+        <dt>最近签到</dt>
+        <dd id="statsLastTime" class="recent-time">—</dd>
+        <dd id="statsLastClassroom" class="recent-classroom" hidden></dd>
+      </div>
+    </dl>
+    <p id="statsStatus" class="notice notice-error" role="status" hidden></p>
+  </section>
 
   <section id="checkinHistory" class="card" aria-labelledby="historyTitle" tabindex="-1">
     <h2 id="historyTitle">我的签到记录</h2>
@@ -68,11 +124,18 @@
     const message = document.getElementById('checkinMessage');
     const answerNavLink = document.getElementById('answerNavLink');
     const answerLink = document.getElementById('answerLink');
+    const checkinStats = document.getElementById('checkinStats');
+    const statsTotal = document.getElementById('statsTotal');
+    const statsMonthCount = document.getElementById('statsMonthCount');
+    const statsLastTime = document.getElementById('statsLastTime');
+    const statsLastClassroom = document.getElementById('statsLastClassroom');
+    const statsStatus = document.getElementById('statsStatus');
     const historySection = document.getElementById('checkinHistory');
     const historyStatus = document.getElementById('historyStatus');
     const chooseClassroomTip = document.getElementById('chooseClassroomTip');
     const historyTable = document.getElementById('historyTable');
     const historyRows = document.getElementById('historyRows');
+    let statsRequestId = 0;
     let historyRequestId = 0;
 
     function showCheckinMessage(text, style) {
@@ -89,6 +152,30 @@
       } else {
         localStorage.removeItem('classroomCode');
       }
+    }
+
+    async function loadCheckinStats() {
+      const requestId = ++statsRequestId;
+      checkinStats.setAttribute('aria-busy', 'true');
+      const response = await myFetch('/api/checkin/my/stats?studentId=' + user.userId);
+      if (requestId !== statsRequestId) {
+        return;
+      }
+
+      checkinStats.setAttribute('aria-busy', 'false');
+      if (response.code !== 200) {
+        statsStatus.textContent = '签到统计加载失败，请刷新页面重试';
+        statsStatus.hidden = false;
+        return;
+      }
+
+      const stats = response.data;
+      statsTotal.textContent = stats.total;
+      statsMonthCount.textContent = stats.monthCount;
+      statsLastTime.textContent = stats.lastTime ?? '暂无';
+      statsLastClassroom.textContent = stats.lastClassroomName ?? '课堂不可用';
+      statsLastClassroom.hidden = !stats.lastTime;
+      statsStatus.hidden = true;
     }
 
     async function loadCheckinHistory() {
@@ -184,13 +271,20 @@
         showCheckinMessage('签到成功：' + classroom.name, 'notice-ok');
         answerLink.hidden = false;
         loadCheckinHistory();
+        loadCheckinStats();
       } finally {
         button.disabled = false;
       }
     });
 
     const initialHistoryLoad = loadCheckinHistory();
-    answerNavLink.addEventListener('click', async function (event) {
+    loadCheckinStats();
+    // 左侧菜单是公共 JS 动态渲染的，这里用事件委托监听“答题”入口
+    document.addEventListener('click', async function (event) {
+      const link = event.target.closest ? event.target.closest('a[href="/student/answer.html"]') : null;
+      if (!link) {
+        return;
+      }
       if (localStorage.getItem('classroomId')) {
         return;
       }
@@ -198,7 +292,7 @@
       await initialHistoryLoad;
 
       if (localStorage.getItem('classroomId')) {
-        location.assign(answerNavLink.href);
+        location.assign('/student/answer.html');
       } else if (historyTable.hidden && !historyStatus.classList.contains('notice-error')) {
         input.focus();
       } else {

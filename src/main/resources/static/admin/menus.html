@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>菜单管理 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/publish.html">发题</a>
+    <a href="/screen/" target="_blank">大屏</a>
+    <a href="/report/">数据导出</a>
+    <a href="/admin/users.html">用户管理</a>
+    <a href="/admin/menus.html" class="active">菜单管理</a>
+    <a href="/message.html">消息与待办</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1 class="page-title">菜单管理</h1>
+
+  <div class="card">
+    <h2>左侧菜单</h2>
+    <button class="btn btn-primary" onclick="openEdit(0)">新增菜单</button>
+    <table class="table" style="margin-top:12px;">
+      <thead>
+      <tr><th>ID</th><th>名称</th><th>路径</th><th>角色</th><th>排序</th><th>显示</th><th>操作</th></tr>
+      </thead>
+      <tbody id="menuBody"></tbody>
+    </table>
+    <p class="muted" style="margin-top:8px;">角色 all 表示老师和学生都能看到；修改后刷新页面左侧菜单生效。</p>
+  </div>
+
+  <div class="card" id="editCard" style="display:none;">
+    <h2 id="editTitle">新增菜单</h2>
+    <input type="hidden" id="editId">
+    <div class="grid">
+      <div class="form-row">
+        <label>名称</label>
+        <input class="input" id="editName" type="text" maxlength="50">
+      </div>
+      <div class="form-row">
+        <label>路径</label>
+        <input class="input" id="editPath" type="text" maxlength="200" placeholder="例如：/admin/users.html">
+      </div>
+      <div class="form-row">
+        <label>角色</label>
+        <select class="input" id="editRole">
+          <option value="all">all（所有人）</option>
+          <option value="teacher">teacher（老师）</option>
+          <option value="student">student（学生）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>排序（小在前）</label>
+        <input class="input" id="editSort" type="number" value="0">
+      </div>
+      <div class="form-row">
+        <label>是否显示</label>
+        <select class="input" id="editVisible">
+          <option value="1">显示</option>
+          <option value="0">隐藏</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="saveMenu()">保存</button>
+    <button class="btn" onclick="closeEdit()">取消</button>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin('teacher');
+
+  if (user) {
+    fillUser();
+    loadMenus();
+  }
+
+  var allMenus = [];
+
+  async function loadMenus() {
+    var res = await myFetch('/api/admin/menus', 'GET');
+    if (res.code !== 200) return;
+    allMenus = res.data || [];
+    var html = '';
+    for (var i = 0; i < allMenus.length; i++) {
+      var m = allMenus[i];
+      html += '<tr>' +
+        '<td>' + m.id + '</td>' +
+        '<td>' + escapeHtml(m.name) + '</td>' +
+        '<td>' + escapeHtml(m.path) + '</td>' +
+        '<td>' + m.role + '</td>' +
+        '<td>' + m.sort + '</td>' +
+        '<td>' + (m.visible === 1 ? '显示' : '隐藏') + '</td>' +
+        '<td>' +
+        '<button class="btn" onclick="openEdit(' + m.id + ')">编辑</button> ' +
+        '<button class="btn" onclick="removeMenu(' + m.id + ')">删除</button>' +
+        '</td>' +
+        '</tr>';
+    }
+    document.getElementById('menuBody').innerHTML = html || '<tr><td colspan="7" class="muted">暂无菜单</td></tr>';
+  }
+
+  function findMenu(id) {
+    for (var i = 0; i < allMenus.length; i++) {
+      if (allMenus[i].id === id) return allMenus[i];
+    }
+    return null;
+  }
+
+  function openEdit(id) {
+    var m = id === 0 ? null : findMenu(id);
+    document.getElementById('editTitle').innerText = m ? '编辑菜单 #' + id : '新增菜单';
+    document.getElementById('editId').value = m ? m.id : '';
+    document.getElementById('editName').value = m ? m.name : '';
+    document.getElementById('editPath').value = m ? m.path : '';
+    document.getElementById('editRole').value = m ? m.role : 'all';
+    document.getElementById('editSort').value = m ? m.sort : 0;
+    document.getElementById('editVisible').value = m ? String(m.visible) : '1';
+    document.getElementById('editCard').style.display = 'block';
+  }
+
+  function closeEdit() {
+    document.getElementById('editCard').style.display = 'none';
+  }
+
+  async function saveMenu() {
+    var id = document.getElementById('editId').value;
+    var name = document.getElementById('editName').value.trim();
+    var path = document.getElementById('editPath').value.trim();
+    if (!name || !path) {
+      alert('名称和路径都要填');
+      return;
+    }
+    var body = {
+      name: name,
+      path: path,
+      role: document.getElementById('editRole').value,
+      sort: Number(document.getElementById('editSort').value || 0),
+      visible: Number(document.getElementById('editVisible').value)
+    };
+    var res = id
+      ? await myFetch('/api/admin/menus/' + id, 'PUT', body)
+      : await myFetch('/api/admin/menus', 'POST', body);
+    if (res.code !== 200) return;
+    closeEdit();
+    loadMenus();
+  }
+
+  async function removeMenu(id) {
+    if (!confirm('确定删除这个菜单吗？')) return;
+    var res = await myFetch('/api/admin/menus/' + id, 'DELETE');
+    if (res.code === 200) loadMenus();
+  }
+</script>
+
+</body>
+</html>

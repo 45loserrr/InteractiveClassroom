@@ -1,0 +1,306 @@
+package com.classroom.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.classroom.common.AuthUtil;
+import com.classroom.common.Result;
+import com.classroom.entity.LoginLog;
+import com.classroom.entity.Menu;
+import com.classroom.entity.User;
+import com.classroom.mapper.LoginLogMapper;
+import com.classroom.mapper.MenuMapper;
+import com.classroom.mapper.UserMapper;
+import com.classroom.session.LoginSessionRegistry;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * PM 负责的管理接口：用户管理、登录日志、在线会话、统计、菜单管理。
+ * 除 /api/menu/tree 外，这里全部要求老师角色。
+ */
+@RestController
+@RequestMapping("/api/admin")
+public class AdminController {
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private LoginLogMapper loginLogMapper;
+
+    @Autowired
+    private MenuMapper menuMapper;
+
+    @Autowired
+    private LoginSessionRegistry sessionRegistry;
+
+    // ---------------- 用户管理 ----------------
+
+    @GetMapping("/users")
+    public Result users(@RequestParam(required = false) String keyword,
+                        @RequestParam(required = false) String role,
+                        @RequestParam(required = false) Integer status,
+                        HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+
+        QueryWrapper<User> wrapper = new QueryWrapper<>();
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.and(w -> w.like("username", keyword.trim()).or().like("real_name", keyword.trim()));
+        }
+        if (role != null && !role.isBlank()) {
+            wrapper.eq("role", role.trim());
+        }
+        if (status != null) {
+            wrapper.eq("status", status);
+        }
+        wrapper.orderByAsc("id");
+
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (User u : userMapper.selectList(wrapper)) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", u.getId());
+            item.put("username", u.getUsername());
+            item.put("realName", u.getRealName());
+            item.put("role", u.getRole());
+            item.put("status", u.getStatus() == null ? 1 : u.getStatus());
+            item.put("phone", u.getPhone());
+            item.put("email", u.getEmail());
+            data.add(item);
+        }
+        return Result.ok(data);
+    }
+
+    @PostMapping("/users")
+    public Result addUser(@RequestBody User body, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+
+        String username = body.getUsername() == null ? "" : body.getUsername().trim();
+        String password = body.getPassword() == null ? "" : body.getPassword();
+        String role = body.getRole() == null ? "student" : body.getRole().trim();
+        if (username.isEmpty() || password.isEmpty()) {
+            return Result.error("账号和密码不能为空");
+        }
+        if (password.length() < 6 || password.length() > 20) {
+            return Result.error("密码长度要在 6 到 20 位之间");
+        }
+        if (!"teacher".equals(role) && !"student".equals(role)) {
+            return Result.error("角色只能是 teacher 或 student");
+        }
+        Long exists = userMapper.selectCount(new QueryWrapper<User>().eq("username", username));
+        if (exists != null && exists > 0) {
+            return Result.error("用户名已存在");
+        }
+
+        User u = new User();
+        u.setUsername(username);
+        u.setPassword(password);
+        u.setRole(role);
+        u.setRealName(body.getRealName() == null || body.getRealName().isBlank() ? username : body.getRealName().trim());
+        u.setStatus(1);
+        u.setPhone(body.getPhone());
+        u.setEmail(body.getEmail());
+        userMapper.insert(u);
+        return Result.ok("添加成功", u.getId());
+    }
+
+    @PutMapping("/users/{id}")
+    public Result updateUser(@PathVariable Long id, @RequestBody User body, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        User u = userMapper.selectById(id);
+        if (u == null) {
+            return Result.error("用户不存在");
+        }
+        String role = body.getRole() == null ? u.getRole() : body.getRole().trim();
+        if (!"teacher".equals(role) && !"student".equals(role)) {
+            return Result.error("角色只能是 teacher 或 student");
+        }
+        u.setRealName(body.getRealName() == null || body.getRealName().isBlank() ? u.getRealName() : body.getRealName().trim());
+        u.setRole(role);
+        u.setStatus(body.getStatus() == null ? u.getStatus() : body.getStatus());
+        u.setPhone(body.getPhone());
+        u.setEmail(body.getEmail());
+        userMapper.updateById(u);
+        return Result.ok("保存成功", null);
+    }
+
+    @PutMapping("/users/{id}/password")
+    public Result resetPassword(@PathVariable Long id, @RequestBody User body, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        User u = userMapper.selectById(id);
+        if (u == null) {
+            return Result.error("用户不存在");
+        }
+        String password = body.getPassword() == null ? "" : body.getPassword();
+        if (password.length() < 6 || password.length() > 20) {
+            return Result.error("密码长度要在 6 到 20 位之间");
+        }
+        User update = new User();
+        update.setId(id);
+        update.setPassword(password);
+        userMapper.updateById(update);
+        return Result.ok("密码已重置", null);
+    }
+
+    @DeleteMapping("/users/{id}")
+    public Result deleteUser(@PathVariable Long id, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
+        if (me != null && me.userId().equals(id)) {
+            return Result.error("不能删除自己");
+        }
+        userMapper.deleteById(id);
+        return Result.ok("已删除", null);
+    }
+
+    // ---------------- 登录日志 / 在线 / 统计 ----------------
+
+    @GetMapping("/logs")
+    public Result logs(@RequestParam(required = false) String keyword, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        QueryWrapper<LoginLog> wrapper = new QueryWrapper<>();
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.like("username", keyword.trim());
+        }
+        wrapper.orderByDesc("id").last("LIMIT 200");
+        return Result.ok(loginLogMapper.selectList(wrapper));
+    }
+
+    @GetMapping("/online")
+    public Result online(HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        return Result.ok(sessionRegistry.onlineData());
+    }
+
+    @GetMapping("/stats")
+    public Result stats(HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        long userCount = count(userMapper.selectCount(null));
+        long teacherCount = count(userMapper.selectCount(new QueryWrapper<User>().eq("role", "teacher")));
+        long studentCount = count(userMapper.selectCount(new QueryWrapper<User>().eq("role", "student")));
+
+        LocalDateTime todayStart = LocalDate.now().atStartOfDay();
+        long todayLogin = count(loginLogMapper.selectCount(new QueryWrapper<LoginLog>()
+                .eq("success", 1).ge("login_time", todayStart)));
+        long todayFail = count(loginLogMapper.selectCount(new QueryWrapper<LoginLog>()
+                .eq("success", 0).ge("login_time", todayStart)));
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("userCount", userCount);
+        data.put("teacherCount", teacherCount);
+        data.put("studentCount", studentCount);
+        data.put("onlineCount", sessionRegistry.onlineCount());
+        data.put("todayLogin", todayLogin);
+        data.put("todayFail", todayFail);
+        return Result.ok(data);
+    }
+
+    // ---------------- 菜单管理 ----------------
+
+    @GetMapping("/menus")
+    public Result menus(HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        QueryWrapper<Menu> wrapper = new QueryWrapper<>();
+        wrapper.orderByAsc("role", "sort", "id");
+        return Result.ok(menuMapper.selectList(wrapper));
+    }
+
+    @PostMapping("/menus")
+    public Result addMenu(@RequestBody Menu body, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        String role = body.getRole() == null ? "all" : body.getRole().trim();
+        if (!"all".equals(role) && !"teacher".equals(role) && !"student".equals(role)) {
+            return Result.error("角色只能是 all/teacher/student");
+        }
+        Menu m = new Menu();
+        m.setName(body.getName());
+        m.setPath(body.getPath());
+        m.setRole(role);
+        m.setSort(body.getSort() == null ? 0 : body.getSort());
+        m.setVisible(body.getVisible() == null ? 1 : body.getVisible());
+        menuMapper.insert(m);
+        return Result.ok("添加成功", m.getId());
+    }
+
+    @PutMapping("/menus/{id}")
+    public Result updateMenu(@PathVariable Long id, @RequestBody Menu body, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        Menu m = menuMapper.selectById(id);
+        if (m == null) {
+            return Result.error("菜单不存在");
+        }
+        String role = body.getRole() == null ? m.getRole() : body.getRole().trim();
+        if (!"all".equals(role) && !"teacher".equals(role) && !"student".equals(role)) {
+            return Result.error("角色只能是 all/teacher/student");
+        }
+        m.setName(body.getName() == null || body.getName().isBlank() ? m.getName() : body.getName().trim());
+        m.setPath(body.getPath() == null || body.getPath().isBlank() ? m.getPath() : body.getPath().trim());
+        m.setRole(role);
+        m.setSort(body.getSort() == null ? m.getSort() : body.getSort());
+        m.setVisible(body.getVisible() == null ? m.getVisible() : body.getVisible());
+        menuMapper.updateById(m);
+        return Result.ok("保存成功", null);
+    }
+
+    @DeleteMapping("/menus/{id}")
+    public Result deleteMenu(@PathVariable Long id, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        menuMapper.deleteById(id);
+        return Result.ok("已删除", null);
+    }
+
+    private long count(Long value) {
+        return value == null ? 0 : value;
+    }
+}

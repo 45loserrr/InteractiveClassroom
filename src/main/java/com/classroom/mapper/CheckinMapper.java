@@ -14,13 +14,18 @@ public interface CheckinMapper extends BaseMapper<Checkin> {
     Long lockClassroom(@Param("classroomId") Long classroomId);
 
     @Select("""
-        SELECT checkin.classroom_id AS classroomId,
+        SELECT ranked.classroom_id AS classroomId,
                classroom.name AS classroomName,
-               checkin.create_time AS createTime
-        FROM checkin
-        LEFT JOIN classroom ON classroom.id = checkin.classroom_id
-        WHERE checkin.student_id = #{studentId}
-        ORDER BY checkin.create_time DESC, checkin.id DESC
+               ranked.create_time AS createTime
+        FROM (
+            SELECT id, classroom_id, create_time,
+                   ROW_NUMBER() OVER (PARTITION BY classroom_id ORDER BY create_time, id) AS checkin_order
+            FROM checkin
+            WHERE student_id = #{studentId}
+        ) ranked
+        LEFT JOIN classroom ON classroom.id = ranked.classroom_id
+        WHERE ranked.checkin_order = 1
+        ORDER BY ranked.create_time DESC, ranked.id DESC
         """)
     List<CheckinHistoryRow> selectHistoryByStudentId(@Param("studentId") Long studentId);
 

@@ -29,4 +29,7 @@ public class Exercise {
 
     /** 正确答案：A / B / C / D */
     private String answer;
+
+    /** 解析，选填 */
+    private String analysis;
 }
