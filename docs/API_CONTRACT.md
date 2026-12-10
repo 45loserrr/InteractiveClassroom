@@ -709,3 +709,15 @@ document.getElementById('tbody').innerHTML = html;
 | GET `/api/grade/my` | 当前登录学生 | 公示期内的本人记录，字段依公示范围返回 |
 
 一个课堂保存一份公示配置，起始含，结束不含。全部题目模式每题 1 分，批次模式使用批次题目及分值。现有答题记录按题目关联，重复提交取最后一条并标记，批次复用同题时共用这条记录。名单显示已作答学生。知识点统计简化为逐题正确率。导出使用 CSV；打印使用浏览器打印。
+
+## M3 模块 37 · 导入导出中心
+
+V4 已有 `import_task`，执行 `sql/V6__import_results.sql` 一次以增加结果字段和菜单。上传仅限教师自己的课堂，任务记录仅提交者可查。
+
+| 方法与路径 | 参数 | data |
+| --- | --- | --- |
+| POST `/api/import/upload` | multipart 字段 `file`、`classroomId`、`type=member/exercise` | `id, total, success, fail` |
+| GET `/api/import/tasks` | 可选 `type, status, classroomId, sortBy=time/rows/status` | 任务列表 |
+| GET `/api/import/detail` | `id` | 任务、模板列、成功行、错误行及失败原因分布 |
+
+采用固定 UTF-8 CSV 模板，最多 200 行或 256 KB。先校验再写库，合法行与任务结果同事务保存。名单模板通过账号关联已注册学生，重复账号或学号记入失败清单。题库模板为 `题干,A,B,C,D,答案,解析`。保留行号和字段错误，成功和失败分别下载，回执可打印。无需长期保存原始文件；大文件异步、Excel 二进制格式与自定义列映射按本次分工简化。
