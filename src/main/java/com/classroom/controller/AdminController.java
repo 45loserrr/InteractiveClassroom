@@ -82,8 +82,6 @@ public class AdminController {
             item.put("realName", u.getRealName());
             item.put("role", u.getRole());
             item.put("status", u.getStatus() == null ? 1 : u.getStatus());
-            item.put("phone", u.getPhone());
-            item.put("email", u.getEmail());
             data.add(item);
         }
         return Result.ok(data);
@@ -119,8 +117,6 @@ public class AdminController {
         u.setRole(role);
         u.setRealName(body.getRealName() == null || body.getRealName().isBlank() ? username : body.getRealName().trim());
         u.setStatus(1);
-        u.setPhone(body.getPhone());
-        u.setEmail(body.getEmail());
         userMapper.insert(u);
         return Result.ok("添加成功", u.getId());
     }
@@ -155,8 +151,6 @@ public class AdminController {
         u.setRealName(body.getRealName() == null || body.getRealName().isBlank() ? u.getRealName() : body.getRealName().trim());
         u.setRole(role);
         u.setStatus(status);
-        u.setPhone(body.getPhone());
-        u.setEmail(body.getEmail());
         userMapper.updateById(u);
         if (u.getStatus() != null && u.getStatus() == 0) {
             sessionRegistry.removeByUserId(id);

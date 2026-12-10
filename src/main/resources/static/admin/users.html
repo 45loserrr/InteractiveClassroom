@@ -61,7 +61,7 @@
     <table class="table" style="margin-top:12px;">
       <thead>
       <tr>
-        <th>ID</th><th>账号</th><th>姓名</th><th>角色</th><th>状态</th><th>手机号</th><th>邮箱</th><th>操作</th>
+        <th>ID</th><th>账号</th><th>姓名</th><th>角色</th><th>状态</th><th>操作</th>
       </tr>
       </thead>
       <tbody id="userBody"></tbody>
@@ -98,14 +98,6 @@
           <option value="1">正常</option>
           <option value="0">禁用</option>
         </select>
-      </div>
-      <div class="form-row">
-        <label>手机号</label>
-        <input class="input" id="editPhone" type="text" maxlength="20">
-      </div>
-      <div class="form-row">
-        <label>邮箱</label>
-        <input class="input" id="editEmail" type="text" maxlength="100">
       </div>
     </div>
     <button class="btn btn-primary" onclick="saveUser()">保存</button>
@@ -200,8 +192,6 @@
         '<td>' + (u.status === 1
           ? '<span class="tag">正常</span>'
           : '<span class="tag" style="color:#a33;background:#fff0f0;">禁用</span>') + '</td>' +
-        '<td>' + escapeHtml(u.phone || '') + '</td>' +
-        '<td>' + escapeHtml(u.email || '') + '</td>' +
         '<td>' +
         '<button class="btn" onclick="openEdit(' + u.id + ')">编辑</button> ' +
         '<button class="btn" onclick="resetPassword(' + u.id + ')">重置密码</button> ' +
@@ -210,7 +200,7 @@
         '</td>' +
         '</tr>';
     }
-    body.innerHTML = html || '<tr><td colspan="8" class="muted">没有匹配的用户</td></tr>';
+    body.innerHTML = html || '<tr><td colspan="6" class="muted">没有匹配的用户</td></tr>';
   }
 
   function findUser(id) {
@@ -228,8 +218,6 @@
     document.getElementById('editRealName').value = '';
     document.getElementById('editRole').value = 'student';
     document.getElementById('editStatus').value = '1';
-    document.getElementById('editPhone').value = '';
-    document.getElementById('editEmail').value = '';
     document.getElementById('editCard').style.display = 'block';
     document.getElementById('editTip').hidden = true;
   }
@@ -245,8 +233,6 @@
     document.getElementById('editRealName').value = u.realName || '';
     document.getElementById('editRole').value = u.role;
     document.getElementById('editStatus').value = String(u.status);
-    document.getElementById('editPhone').value = u.phone || '';
-    document.getElementById('editEmail').value = u.email || '';
     document.getElementById('editCard').style.display = 'block';
     document.getElementById('editTip').hidden = true;
   }
@@ -263,9 +249,7 @@
       password: document.getElementById('editPassword').value,
       realName: document.getElementById('editRealName').value.trim(),
       role: document.getElementById('editRole').value,
-      status: Number(document.getElementById('editStatus').value),
-      phone: document.getElementById('editPhone').value.trim(),
-      email: document.getElementById('editEmail').value.trim()
+      status: Number(document.getElementById('editStatus').value)
     };
     if (!body.username || (!id && !body.password)) {
       alert(id ? '账号不能为空' : '账号和初始密码都要填');
@@ -332,10 +316,10 @@
   }
 
   function exportUsers() {
-    var lines = ['账号,姓名,角色,状态,手机号,邮箱'];
+    var lines = ['账号,姓名,角色,状态'];
     for (var i = 0; i < allUsers.length; i++) {
       var u = allUsers[i];
-      lines.push([u.username, u.realName, u.role, u.status === 1 ? '正常' : '禁用', u.phone || '', u.email || ''].join(','));
+      lines.push([u.username, u.realName, u.role, u.status === 1 ? '正常' : '禁用'].join(','));
     }
     var blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');

@@ -23,10 +23,10 @@ DELETE FROM message;
 DELETE FROM todo;
 DELETE FROM classroom;
 
-INSERT INTO `user` (`id`, `username`, `password`, `role`, `status`, `phone`, `email`, `real_name`) VALUES
-(5, 'stu04', '123456', 'student', 1, '13800000004', 'stu04@example.com', '赵六'),
-(6, 'stu05', '123456', 'student', 1, '13800000005', 'stu05@example.com', '孙七'),
-(7, 'stu06', '123456', 'student', 1, '13800000006', 'stu06@example.com', '周八')
+INSERT INTO `user` (`id`, `username`, `password`, `role`, `status`, `real_name`) VALUES
+(5, 'stu04', '123456', 'student', 1, '赵六'),
+(6, 'stu05', '123456', 'student', 1, '孙七'),
+(7, 'stu06', '123456', 'student', 1, '周八')
 ON DUPLICATE KEY UPDATE real_name = VALUES(real_name), role = 'student', status = 1;
 
 INSERT INTO `classroom` (`id`, `code`, `name`, `teacher_id`, `status`, `start_date`, `end_date`, `term`, `join_mode`) VALUES
