@@ -134,6 +134,7 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 | 我的签到统计 | GET | `/api/checkin/my/stats` | M1 | ✅ 已实现 |
 | 考勤与签到墙 | GET/POST/PUT/DELETE | `/api/attendance/**` | 于文博 | ✅ 已实现 |
 | 课堂成员与名单 | GET/POST/PUT/DELETE | `/api/member/**` | 于文博 | ✅ 已实现 |
+| 附件与文件存储 | GET/POST/PUT/DELETE | `/api/file/**` | 于文博 | ✅ 已实现 |
 | 发布题目 | POST | `/api/exercise` | M2 | ⬜ 待开发 |
 | 题目列表 | GET | `/api/exercise/list` | M2 | ⬜ 待开发 |
 | 提交答案 | POST | `/api/answer` | M4 | ⬜ 待开发 |
@@ -730,6 +731,24 @@ document.getElementById('tbody').innerHTML = html;
 | GET | `/api/attendance/stats` | 与明细使用同样的筛选，返回 `{ total, present, late, excused, absent, absentRows }`。作废批次不计。 |
 | PUT | `/api/attendance/record` | `{ batchId, status, recordId?, memberId? }`。更新旧记录传 `recordId`，登记课堂成员传 `memberId`。状态为 `present/late/excused/absent`。 |
 | GET | `/api/attendance/wall` | `batchId`，返回批次及 `signed: [{name, status, signTime}]`，供老师轮询。 |
+
+---
+
+## 12. 附件与文件（模块 36）
+
+老师管理本人上传的文件。设为 `classroom` 的文件向所属课堂的已绑定成员开放。文件路径只在服务端使用。
+
+| 方法 | 路径 | 请求与结果 |
+| --- | --- | --- |
+| GET | `/api/file/list` | 可按 `classroomId`、`name`、`type`、`uploader`、`sha256` 查询。支持 `sortBy=time/name/size/downloads`、`page`、`pageSize`。 |
+| GET | `/api/file/summary` | 使用同样的筛选，返回 `{ count, bytes, downloads, bytesByType, maxBytes }`。 |
+| GET | `/api/file/{id}` | 返回 `{ file, references }`。题目引用明细向上传者开放。 |
+| POST | `/api/file/upload` | 教师 multipart 上传。字段 `file` 必填，`classroomId` 可选，`visibility=private/classroom`。返回 `{ id, name, duplicate }`。 |
+| PUT | `/api/file/{id}` | 教师更新 `{ classroomId, visibility }`。共享文件须指定课堂。 |
+| DELETE | `/api/file/{id}` | 返回 `{ deleted, detachedReferences }`。文件有引用时解除引用并保留文件。 |
+| POST | `/api/file/{id}/references` | 教师传 `{ exerciseId }`，关联同一课堂的题目。 |
+| DELETE | `/api/file/{id}/references/{referenceId}` | 教师解除指定引用。 |
+| GET | `/api/file/{id}/download` | 成功返回 `application/octet-stream` 和 `Content-Disposition`，失败返回 JSON。 |
 
 ---
 

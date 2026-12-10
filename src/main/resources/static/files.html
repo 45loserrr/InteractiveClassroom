@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课件与附件 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/m1.css">
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/m1-ui.js"></script>
+  <script defer src="/js/m1-files.js"></script>
+</head>
+<body>
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/">首页</a>
+    <a href="/files.html" class="active">课件与附件</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+<main class="container">
+  <div class="m1-workspace">
+    <h1 class="page-title">课件与附件</h1>
+    <form id="fileFilters" class="card">
+      <div class="grid">
+        <div class="form-row" id="classroomFilterRow" hidden><label for="fileClassroom">课堂</label><select id="fileClassroom" name="classroomId" class="input"><option value="">全部课堂</option></select></div>
+        <div class="form-row"><label for="fileName">文件名</label><input id="fileName" name="name" class="input" maxlength="200"></div>
+        <div class="form-row"><label for="fileType">扩展名（如 pdf）</label><input id="fileType" name="type" class="input" maxlength="10"></div>
+        <div class="form-row"><label for="fileUploader">上传人</label><input id="fileUploader" name="uploader" class="input" maxlength="50"></div>
+        <div class="form-row"><label for="fileHash">SHA-256</label><input id="fileHash" name="sha256" class="input" maxlength="64"></div>
+        <div class="form-row"><label for="fileSort">排序</label><select id="fileSort" name="sortBy" class="input">
+          <option value="time">最近上传</option><option value="size">文件大小</option><option value="downloads">下载次数</option><option value="name">文件名</option>
+        </select></div>
+      </div>
+      <div class="m1-actions"><button class="btn btn-primary" type="submit">查询</button></div>
+    </form>
+    <section class="card" aria-label="文件操作">
+      <div class="m1-actions">
+        <button id="uploadFile" class="btn btn-primary" hidden>上传文件</button>
+        <button id="exportFiles" class="btn">导出文件清单</button>
+        <button id="printFiles" class="btn">打印移交清单</button>
+      </div>
+      <p class="notice" id="fileNotice" role="status" hidden></p>
+      <dl id="fileMetrics" class="m1-metrics"></dl>
+    </section>
+    <section class="card">
+      <h2>文件清单</h2>
+      <div class="m1-table-wrap">
+        <table class="table">
+          <thead><tr><th>文件名</th><th>课堂</th><th>类型</th><th>大小</th><th>上传人</th><th>可见范围</th><th>下载次数</th><th>操作</th></tr></thead>
+          <tbody id="fileRows"><tr><td class="m1-empty" colspan="8">正在加载…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="m1-actions"><button id="previousPage" class="btn" disabled>上一页</button><span id="pageInfo"></span><button id="nextPage" class="btn" disabled>下一页</button></div>
+    </section>
+  </div>
+  <section id="m1Print" class="m1-print"></section>
+</main>
+<dialog id="fileEditor" class="m1-dialog">
+  <h2 id="fileEditorTitle">上传文件</h2>
+  <form id="fileForm" enctype="multipart/form-data">
+    <div class="form-row" id="fileInputRow">
+      <label for="fileInput">选择文件</label>
+      <input id="fileInput" name="file" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.txt,.csv">
+      <p id="fileLimit" class="muted"></p>
+    </div>
+    <div class="form-row"><label for="editClassroom">所属课堂</label><select class="input" id="editClassroom" name="classroomId"><option value="">不关联课堂</option></select></div>
+    <div class="form-row"><label for="fileVisibility">可见范围</label><select class="input" id="fileVisibility" name="visibility"><option value="private">仅自己</option><option value="classroom">课堂成员</option></select></div>
+    <p id="fileEditorNotice" class="notice" role="status" hidden></p>
+    <div class="m1-actions"><button class="btn btn-primary" type="submit">保存文件</button><button class="btn" type="button" id="cancelFileEdit">取消</button></div>
+  </form>
+</dialog>
+<dialog id="fileDetails" class="m1-dialog">
+  <h2>文件详情</h2>
+  <div id="fileDetailsContent" class="m1-table-wrap"></div>
+  <section id="fileReferences" hidden>
+    <h3>题目引用</h3>
+    <ul id="fileReferenceList"></ul>
+    <form class="m1-actions" id="fileReferenceForm" hidden>
+      <label for="fileExercise">关联题目</label>
+      <select id="fileExercise" class="input" required></select>
+      <button class="btn" type="submit">添加引用</button>
+    </form>
+  </section>
+  <form method="dialog" class="m1-actions"><button class="btn">关闭</button></form>
+</dialog>
+</body>
+</html>
