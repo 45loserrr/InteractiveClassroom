@@ -128,9 +128,11 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 | 建课 | POST | `/api/classroom` | M2 | ⬜ 待开发 |
 | 课堂列表 | GET | `/api/classroom/list` | M2 | ⬜ 待开发 |
 | 按口令查课堂 | GET | `/api/classroom/byCode` | M2 | ⬜ 待开发 |
-| 签到 | POST | `/api/checkin` | M1 | ⬜ 待开发 |
-| 签到列表 | GET | `/api/checkin/list` | M1 | ⬜ 待开发 |
+| 签到 | POST | `/api/checkin` | M1 | ✅ 已实现 |
+| 签到列表 | GET | `/api/checkin/list` | M1 | ✅ 已实现 |
 | 我的签到记录 | GET | `/api/checkin/my` | M1 | ✅ 已实现 |
+| 我的签到统计 | GET | `/api/checkin/my/stats` | M1 | ✅ 已实现 |
+| 考勤与签到墙 | GET/POST/PUT/DELETE | `/api/attendance/**` | 于文博 | ✅ 已实现 |
 | 课堂成员与名单 | GET/POST/PUT/DELETE | `/api/member/**` | 于文博 | ✅ 已实现 |
 | 发布题目 | POST | `/api/exercise` | M2 | ⬜ 待开发 |
 | 题目列表 | GET | `/api/exercise/list` | M2 | ⬜ 待开发 |
@@ -303,13 +305,13 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 
 ```json
 {
-  "classroomId": 1,
-  "studentId": 2
+  "code": "DEMO01"
 }
 ```
 
-- `studentId` 从 localStorage 的 `userId` 拿，不要让学生手填。
-- 同一个人同一节课重复签到，返回 400「你已经签到过了」。
+- 学生身份来自服务端登录会话。可带 `classroomId` 校验口令所属课堂。
+- 课堂使用考勤批次后，只有在有效的口令批次内可以自助签到。同一学生在同批次重复签到返回业务码 400。
+- 无批次的课堂沿用课堂级签到；同一学生每课堂保存一条首次签到供旧版页面读取。
 
 **成功返回**
 
@@ -320,9 +322,12 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
   "data": {
     "id": 10,
     "classroomId": 1,
+    "classroomName": "软件工程",
+    "classroomCode": "DEMO01",
     "studentId": 2,
     "studentName": "张三",
-    "createTime": "2026-11-19 18:30:00"
+    "createTime": "2026-11-19 18:30:00",
+    "batchId": 3
   }
 }
 ```
@@ -342,6 +347,8 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 `GET /api/checkin/list?classroomId=1`
 
 老师看谁签到了，大屏和报表也会用。
+
+需使用课堂所属老师的会话。
 
 **返回**
 
@@ -365,9 +372,9 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 
 ### 4.7.1 我的签到记录（M1）
 
-`GET /api/checkin/my?studentId=2`
+`GET /api/checkin/my`
 
-- 学生签到页从当前登录用户的 `userId` 获取 `studentId`。
+- 返回登录学生的首次课堂签到。每个课堂最多一条记录。
 - 按签到时间倒序返回。同一秒的记录按签到 ID 倒序排列。
 - 没有签到记录时，`data` 返回空数组。课堂不存在时，`classroomName` 为 `null`。
 
@@ -386,6 +393,9 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
   ]
 }
 ```
+
+`GET /api/checkin/my/stats` 返回 `{ total, monthCount, lastTime, lastClassroomName }`，
+按课堂首次签到统计，总量及当月数量以北京时间计算。
 
 ---
 
@@ -658,8 +668,7 @@ if (res.code === 200) {
 
 ```js
 const res = await myFetch('/api/checkin', 'POST', {
-  classroomId: 1,
-  studentId: Number(localStorage.getItem('userId'))
+  code: 'DEMO01'
 });
 if (res.code === 200) {
   alert('签到成功');
@@ -683,7 +692,7 @@ document.getElementById('tbody').innerHTML = html;
 - [ ] 请求头带了 `token`（打开 F12 → Network 看 Request Headers）。
 - [ ] JSON 字段名是小驼峰，和本文档一字不差。
 - [ ] id 是数字，不是字符串（`2` 不是 `"2"`）。
-- [ ] 列表直接放 `data` 数组，没有多包一层。
+- [ ] 普通列表返回 `data` 数组，分页列表按各接口文档返回 `{ rows, total, page, pageSize }`。
 - [ ] 时间统一 `yyyy-MM-dd HH:mm:ss`。
 - [ ] 没登录调接口能看到 401，并且自动跳回登录页。
 - [ ] 自己负责的接口状态在本文档第 3 节改成 ✅。
@@ -704,6 +713,23 @@ document.getElementById('tbody').innerHTML = html;
 | DELETE | `/api/member/{id}` | `classroomId`；移出名单，保留签到和答题历史。 |
 | POST | `/api/member/import` | URL 带 `classroomId`，multipart 字段 `file`。UTF-8 CSV 首行为「学号,姓名,账号,角色,课堂昵称」，后三列可选。返回 `{ total, inserted, skipped, errors: [{ row, studentNo, reason }] }`。 |
 | POST | `/api/member/join` | 学生用 `{ code }` 入课，返回 `{ classroomId, classroomName }`。按会话账号绑定既有名单，重复入课幂等。 |
+
+---
+
+## 11. 签到批次与考勤（模块 7）
+
+下列接口限所属课堂的老师。批次状态 `0` 已结束、`1` 进行中、`2` 作废。进行中的口令批次也有到期时间，以 `codeOpen` 为准。
+
+| 方法 | 路径 | 请求与结果 |
+| --- | --- | --- |
+| GET | `/api/attendance/batch` | `classroomId` 必填。批次含 `id, classroomId, classroomName, lessonNo, signDate, signType, expiresAt, status, codeOpen, code`。 |
+| POST | `/api/attendance/batch` | `{ classroomId, lessonNo, signDate?, signType, durationMinutes? }`。日期用 `yyyy-MM-dd`，方式为 `code/manual`。 |
+| PUT | `/api/attendance/batch/{id}` | `{ lessonNo?, close? }`，改节次或结束批次。 |
+| DELETE | `/api/attendance/batch/{id}` | 删除未登记的批次，已有明细时作废。返回 `{ voided }`。 |
+| GET | `/api/attendance/records` | 可按 `classroomId`（必填）、`batchId`、`from`、`to`、`student`、`status` 查询。支持 `sortBy=date/studentNo/status/signTime`、`page`、`pageSize`。 |
+| GET | `/api/attendance/stats` | 与明细使用同样的筛选，返回 `{ total, present, late, excused, absent, absentRows }`。作废批次不计。 |
+| PUT | `/api/attendance/record` | `{ batchId, status, recordId?, memberId? }`。更新旧记录传 `recordId`，登记课堂成员传 `memberId`。状态为 `present/late/excused/absent`。 |
+| GET | `/api/attendance/wall` | `batchId`，返回批次及 `signed: [{name, status, signTime}]`，供老师轮询。 |
 
 ---
 

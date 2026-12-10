@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课堂考勤 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/m1.css">
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/m1-ui.js"></script>
+  <script defer src="/js/m1-attendance.js"></script>
+</head>
+<body>
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/members.html">课堂成员</a>
+    <a href="/teacher/attendance.html" class="active">课堂考勤</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+<main class="container">
+  <div class="m1-workspace">
+    <h1 class="page-title">课堂考勤</h1>
+    <form id="attendanceFilters" class="card">
+      <div class="grid">
+        <div class="form-row"><label for="attendanceClassroom">课堂</label><select class="input" id="attendanceClassroom" name="classroomId" required><option value="">请选择课堂</option></select></div>
+        <div class="form-row"><label for="attendanceBatch">考勤批次</label><select class="input" id="attendanceBatch" name="batchId"><option value="">全部批次</option></select></div>
+        <div class="form-row"><label for="fromDate">起始日期</label><input class="input" type="date" id="fromDate" name="from"></div>
+        <div class="form-row"><label for="toDate">结束日期</label><input class="input" type="date" id="toDate" name="to"></div>
+        <div class="form-row"><label for="attendanceStudent">学号或姓名</label><input class="input" id="attendanceStudent" name="student" maxlength="50"></div>
+        <div class="form-row"><label for="attendanceStatus">状态</label><select class="input" id="attendanceStatus" name="status">
+          <option value="">全部</option><option value="present">出勤</option><option value="late">迟到</option>
+          <option value="excused">请假</option><option value="absent">缺勤</option>
+        </select></div>
+        <div class="form-row"><label for="attendanceSort">排序</label><select class="input" id="attendanceSort" name="sortBy">
+          <option value="date">签到日期倒序</option><option value="studentNo">学号</option>
+          <option value="signTime">签到时间倒序</option><option value="status">状态</option>
+        </select></div>
+      </div>
+      <div class="m1-actions"><button class="btn btn-primary" type="submit">查询</button></div>
+    </form>
+    <section class="card" aria-label="考勤操作">
+      <div class="m1-actions">
+        <button id="createBatch" class="btn btn-primary">新建批次</button>
+        <button id="editBatch" class="btn" disabled>编辑节次</button>
+        <button id="closeBatch" class="btn" disabled>结束批次</button>
+        <button id="deleteBatch" class="btn" disabled>删除或作废</button>
+        <button id="markNew" class="btn" disabled>登记成员</button>
+        <button id="exportAttendance" class="btn">导出明细</button>
+        <button id="exportSummary" class="btn">导出汇总</button>
+        <button id="printAttendance" class="btn">打印考勤表</button>
+      </div>
+      <p id="attendanceNotice" class="notice" role="status" hidden></p>
+      <dl id="attendanceMetrics" class="m1-metrics"></dl>
+      <details id="absentDetails" hidden><summary>缺勤名单</summary><ul id="absentList"></ul></details>
+    </section>
+    <section class="card">
+      <h2>考勤明细</h2>
+      <div class="m1-table-wrap">
+        <table class="table">
+          <thead><tr><th>日期</th><th>节次</th><th>学号</th><th>姓名</th><th>状态</th><th>签到时间</th><th>来源</th><th>操作</th></tr></thead>
+          <tbody id="attendanceRows"><tr><td colspan="8" class="m1-empty">请选择课堂</td></tr></tbody>
+        </table>
+      </div>
+      <div class="m1-actions"><button id="previousPage" class="btn" disabled>上一页</button><span id="pageInfo"></span><button id="nextPage" class="btn" disabled>下一页</button></div>
+    </section>
+    <section class="card" aria-labelledby="wallTitle">
+      <h2 id="wallTitle">签到墙</h2>
+      <p id="wallStatus" class="notice" role="status">选择一个批次后显示实时签到。</p>
+      <div id="wallPeople" class="m1-wall"></div>
+    </section>
+  </div>
+  <section class="m1-print" id="m1Print"></section>
+</main>
+<dialog id="batchEditor" class="m1-dialog">
+  <h2 id="batchEditorTitle">新建考勤批次</h2>
+  <form id="batchForm">
+    <div class="form-row"><label for="lessonNo">节次</label><input class="input" id="lessonNo" name="lessonNo" maxlength="50" required></div>
+    <div id="batchOptions">
+      <div class="form-row"><label for="signDate">日期（默认今天）</label><input class="input" id="signDate" name="signDate" type="date"></div>
+      <div class="form-row"><label for="signType">签到方式</label><select class="input" id="signType" name="signType"><option value="code">课堂口令（限时）</option><option value="manual">教师登记</option></select></div>
+      <div class="form-row" id="durationRow"><label for="durationMinutes">口令有效分钟数</label><input class="input" id="durationMinutes" name="durationMinutes" type="number" value="10" min="1" max="120"></div>
+    </div>
+    <div class="m1-actions"><button class="btn btn-primary" type="submit">保存批次</button><button class="btn" id="cancelBatch" type="button">取消</button></div>
+  </form>
+</dialog>
+<dialog id="markEditor" class="m1-dialog">
+  <h2>登记考勤</h2>
+  <p id="markStudent"></p>
+  <form id="markForm">
+    <div class="form-row" id="markMemberRow"><label for="markMember">课堂成员</label><select class="input" id="markMember"></select></div>
+    <div class="form-row"><label for="markStatus">考勤状态</label><select class="input" id="markStatus">
+      <option value="present">出勤</option><option value="late">迟到</option><option value="excused">请假</option><option value="absent">缺勤</option>
+    </select></div>
+    <div class="m1-actions"><button class="btn btn-primary" type="submit">保存考勤</button><button class="btn" id="cancelMark" type="button">取消</button></div>
+  </form>
+</dialog>
+</body>
+</html>
