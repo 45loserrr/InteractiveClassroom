@@ -25,6 +25,7 @@ public class GradeController {
                 SELECT a.student_id, a.exercise_id, MAX(a.id) AS last_id, COUNT(*) AS attempt_count
                 FROM answer a JOIN exercise e ON e.id = a.exercise_id
                 WHERE e.classroom_id = ?
+                  AND ((? = 0 AND a.batch_id IS NULL) OR (? <> 0 AND a.batch_id = ?))
                 GROUP BY a.student_id, a.exercise_id
             ) latest
             JOIN answer a ON a.id = latest.last_id
@@ -176,7 +177,7 @@ public class GradeController {
             Detail detail = new Detail(rs.getLong("exercise_id"), rs.getString("title"), rs.getString("choose_option"),
                     rs.getBoolean("correct") ? max : 0, max, rs.getBoolean("correct"), rs.getInt("attempt_count") > 1);
             return new Attempt(rs.getLong("student_id"), rs.getString("username"), rs.getString("real_name"), detail);
-        }, classroomId, batchId, batchId);
+        }, classroomId, batchId, batchId, batchId, batchId, batchId);
 
         Map<Long, List<Attempt>> byStudent = new LinkedHashMap<>();
         for (Attempt attempt : attempts) {

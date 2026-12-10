@@ -74,6 +74,7 @@ public class ReportController {
                     AND c.student_id = a.student_id
                 JOIN `user` u ON u.id = a.student_id
                 WHERE e.classroom_id = ?
+                  AND a.batch_id IS NULL
 
                 UNION ALL
 
@@ -96,6 +97,7 @@ public class ReportController {
                       JOIN exercise e ON e.id = a.exercise_id
                       WHERE e.classroom_id = c.classroom_id
                         AND a.student_id = c.student_id
+                        AND a.batch_id IS NULL
                   )
             ) AS report_rows
             WHERE 1 = 1
@@ -265,7 +267,7 @@ public class ReportController {
                        (SELECT MIN(c.create_time) FROM checkin c
                         WHERE c.classroom_id = e.classroom_id AND c.student_id = u.id) AS activity_time
                 FROM answer a JOIN exercise e ON e.id = a.exercise_id JOIN `user` u ON u.id = a.student_id
-                WHERE e.classroom_id = ?
+                WHERE e.classroom_id = ? AND a.batch_id IS NULL
                 """),
         GRADE(List.of("account", "realName", "answerCount", "score", "correctRate"), """
                 SELECT u.id AS row_id, u.username AS account, u.real_name AS realName, COUNT(*) AS answerCount,
@@ -275,9 +277,10 @@ public class ReportController {
                        (SELECT MIN(c.create_time) FROM checkin c
                         WHERE c.classroom_id = e.classroom_id AND c.student_id = u.id) AS activity_time
                 FROM answer a JOIN exercise e ON e.id = a.exercise_id JOIN `user` u ON u.id = a.student_id
-                WHERE e.classroom_id = ? AND u.role = 'student' AND NOT EXISTS (
+                WHERE e.classroom_id = ? AND u.role = 'student' AND a.batch_id IS NULL AND NOT EXISTS (
                     SELECT 1 FROM answer later WHERE later.exercise_id = a.exercise_id
                        AND later.student_id = a.student_id AND later.id > a.id
+                       AND later.batch_id IS NULL
                 )
                 GROUP BY u.id, u.username, u.real_name, e.classroom_id
                 """),
@@ -287,7 +290,7 @@ public class ReportController {
                        (SELECT COUNT(DISTINCT student_id) FROM checkin WHERE classroom_id = c.id) AS checkinCount,
                        (SELECT COUNT(*) FROM exercise WHERE classroom_id = c.id) AS exerciseCount,
                        (SELECT COUNT(*) FROM answer a JOIN exercise e ON e.id = a.exercise_id
-                        WHERE e.classroom_id = c.id) AS answerCount,
+                        WHERE e.classroom_id = c.id AND a.batch_id IS NULL) AS answerCount,
                        CONCAT_WS(' ', c.name, c.code) AS search_text,
                        (SELECT MAX(create_time) FROM checkin WHERE classroom_id = c.id) AS activity_time
                 FROM classroom c WHERE c.id = ?

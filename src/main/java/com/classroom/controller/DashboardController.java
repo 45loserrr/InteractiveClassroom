@@ -230,7 +230,8 @@ public class DashboardController {
     private List<Answer> answersOf(List<Exercise> exercises) {
         if (exercises.isEmpty()) return Collections.emptyList();
         List<Long> ids = exercises.stream().map(Exercise::getId).collect(Collectors.toList());
-        return answerMapper.selectList(new LambdaQueryWrapper<Answer>().in(Answer::getExerciseId, ids));
+        return answerMapper.selectList(new LambdaQueryWrapper<Answer>().in(Answer::getExerciseId, ids)
+                .isNull(Answer::getBatchId));
     }
 
     private int countCorrect(List<Answer> answers, List<Exercise> exercises) {

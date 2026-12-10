@@ -528,14 +528,15 @@ public class ClassroomController {
 
     /** 答题表没有课堂字段，只能按题目反查 */
     private long countAnswers(Long classroomId) {
-        return safeCount("select count(*) from answer a join exercise e on a.exercise_id = e.id where e.classroom_id = ?", classroomId);
+        return safeCount("select count(*) from answer a join exercise e on a.exercise_id = e.id " +
+                "where e.classroom_id = ? and a.batch_id is null", classroomId);
     }
 
     private double accuracy(Long classroomId) {
         try {
             Map<String, Object> row = jdbcTemplate.queryForMap(
                     "select count(*) as total, sum(case when a.choose_option = e.answer then 1 else 0 end) as rightCount " +
-                            "from answer a join exercise e on a.exercise_id = e.id where e.classroom_id = ?", classroomId);
+                            "from answer a join exercise e on a.exercise_id = e.id where e.classroom_id = ? and a.batch_id is null", classroomId);
             long total = toLong(row.get("total"));
             long right = toLong(row.get("rightCount"));
             if (total <= 0) {
