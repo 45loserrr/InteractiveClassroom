@@ -34,23 +34,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 模块 21：题库管理（M2 陈嘉）。
- *
- * POST   /api/exercise          发布题目（题型/题干/选项/答案/解析/难度/知识点）
- * GET    /api/exercise/list     学生端题目列表：绝对不返回 answer 和 analysis
- * GET    /api/exercise/bank     题库（老师端）：按课堂/关键词/题型/难度/知识点查询 + 排序
- * PUT    /api/exercise/{id}     编辑题目
- * DELETE /api/exercise/{id}     删除题目，连带删答题记录
- * POST   /api/exercise/copy     批量复制到另一个课堂
- * GET    /api/exercise/export   导出题库 CSV：mode=answer 答案版 / mode=student 学生版
- * GET    /api/exercise/stats    题库统计：题量、题型分布、正确率、题目详情
- */
 @RestController
 @RequestMapping("/api/exercise")
 public class ExerciseController {
 
-    /** 选项固定 4 个（A/B/C/D），前端和这里口径一致 */
+    
     private static final int OPTION_COUNT = 4;
 
     private static final String ANSWER_LETTERS = "ABCD";
@@ -59,10 +47,10 @@ public class ExerciseController {
 
     private static final int MAX_ANALYSIS_LENGTH = 500;
 
-    /** 题型：single 单选 / judge 判断 */
+    
     private static final Set<String> TYPES = Set.of("single", "judge");
 
-    /** 难度：easy / normal / hard */
+    
     private static final Set<String> DIFFICULTIES = Set.of("easy", "normal", "hard");
 
     @Autowired
@@ -71,15 +59,13 @@ public class ExerciseController {
     @Autowired
     private ClassroomMapper classroomMapper;
 
-    /** 删题要先清这道题的答题记录，AnswerMapper 属 M4，只注入调用，不改那个文件 */
+    
     @Autowired
     private AnswerMapper answerMapper;
 
-    /** 题库统计用 SQL 直接算正确率 */
+    
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
-    // ---------------------------------------------------------------- 发布题目
 
     @PostMapping
     public Result publish(@RequestBody Exercise exercise, HttpServletRequest request) {
@@ -117,12 +103,7 @@ public class ExerciseController {
         return Result.ok("发布成功", data);
     }
 
-    // ---------------------------------------------------------------- 学生端列表
-
-    /**
-     * 学生端题目列表。只返回 id / classroomId / title / options / type / difficulty，
-     * answer 和 analysis 绝不能出现在这里，否则学生打开 F12 就能看到答案。
-     */
+    
     @GetMapping("/list")
     public Result list(@RequestParam(required = false) Long classroomId) {
         if (classroomId == null) {
@@ -150,13 +131,7 @@ public class ExerciseController {
         return Result.ok(data);
     }
 
-    // ---------------------------------------------------------------- 老师端题库
-
-    /**
-     * 题库（老师端）。参数都可空：
-     * classroomId 限定课堂，keyword 匹配题干，type 题型，difficulty 难度，knowledge 知识点，
-     * sortBy + order 排序（id / title / type / difficulty / knowledge）。
-     */
+    
     @GetMapping("/bank")
     public Result bank(@RequestParam(required = false) Long teacherId,
                        @RequestParam(required = false) Long classroomId,
@@ -237,8 +212,6 @@ public class ExerciseController {
         return Result.ok(data);
     }
 
-    // ---------------------------------------------------------------- 编辑题目
-
     @PutMapping("/{id}")
     public Result update(@PathVariable Long id,
                          @RequestParam(required = false) Long teacherId,
@@ -275,8 +248,6 @@ public class ExerciseController {
         return Result.ok("修改成功", data);
     }
 
-    // ---------------------------------------------------------------- 删除题目
-
     @DeleteMapping("/{id}")
     @Transactional(rollbackFor = Exception.class)
     public Result delete(@PathVariable Long id,
@@ -299,6 +270,12 @@ public class ExerciseController {
             return Result.error("只能删自己课堂里的题");
         }
 
+        // 先清掉引用这道题的作业、批次、附件，再删答题和题目
+        jdbcTemplate.update("delete from homework_submit where homework_id in (select id from homework where exercise_id = ?)", id);
+        jdbcTemplate.update("delete from homework where exercise_id = ?", id);
+        jdbcTemplate.update("delete from answer_item where exercise_id = ?", id);
+        jdbcTemplate.update("delete from file_reference where exercise_id = ?", id);
+
         QueryWrapper<Answer> answerQuery = new QueryWrapper<>();
         answerQuery.eq("exercise_id", id);
         Long answerCount = answerMapper.selectCount(answerQuery);
@@ -312,8 +289,6 @@ public class ExerciseController {
         data.put("deletedAnswers", deletedAnswers);
         return Result.ok("删除成功", data);
     }
-
-    // ---------------------------------------------------------------- 批量复制
 
     @PostMapping("/copy")
     @Transactional(rollbackFor = Exception.class)
@@ -391,11 +366,7 @@ public class ExerciseController {
         return Result.ok("复制成功", data);
     }
 
-    // ---------------------------------------------------------------- 导出题库
-
-    /**
-     * 导出题库 CSV。mode=answer 答案版（带答案和解析）；mode=student 学生版（不带）。
-     */
+    
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
     public void export(@RequestParam(required = false) Long classroomId,
                        @RequestParam(required = false) String keyword,
@@ -488,9 +459,7 @@ public class ExerciseController {
         writer.flush();
     }
 
-    // ---------------------------------------------------------------- 题库统计
-
-    /** 题量、题型分布、难度分布、知识点分布、正确率、逐题详情。 */
+    
     @GetMapping("/stats")
     public Result stats(@RequestParam(required = false) Long classroomId, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -537,12 +506,7 @@ public class ExerciseController {
         return Result.ok(data);
     }
 
-    // ---------------------------------------------------------------- 私有工具
-
-    /**
-     * 题干、四个选项、答案、解析、题型、难度、知识点的统一校验。
-     * 返回 null 表示通过并把规范化结果写进 target；否则返回给老师看的错误文案。
-     */
+    
     private String fillContent(Exercise target, String rawTitle, String rawOptions, String rawAnswer,
                                String rawAnalysis, String rawType, String rawDifficulty, String rawKnowledge) {
         String title = trim(rawTitle);
@@ -662,9 +626,7 @@ public class ExerciseController {
         return classroomId != null ? jdbcCount(sql, classroomId) : jdbcCount(sql, null);
     }
 
-    /**
-     * 按字段统计分布。ids 是我自己拼的课堂 id（数字，来自数据库），不涉及用户输入，不存在注入。
-     */
+    
     private Map<String, Long> countBy(String field, Long classroomId, List<Long> ids) {
         String where = classroomId != null
                 ? "classroom_id = " + classroomId
@@ -766,7 +728,7 @@ public class ExerciseController {
         return value == null ? "" : value.trim();
     }
 
-    /** 空值返回 null，用于「没传这个 id」判断 */
+    
     private Long toLongOrNull(Object value) {
         if (value == null) {
             return null;
@@ -811,7 +773,7 @@ public class ExerciseController {
         return text;
     }
 
-    /** exerciseIds 可能是数组，也可能只有一个数字，统一成 List<Long> */
+    
     private List<Long> toLongList(Object value) {
         List<Long> ids = new ArrayList<>();
         if (value == null) {

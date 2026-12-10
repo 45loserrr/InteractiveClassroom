@@ -9,14 +9,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * 登录会话注册表：内存保存 token → 用户，用于在线人数、登录态校验和接口取当前用户。
- * 课程大作业简化版，单机部署够用；生产环境换成 Redis/数据库会话。
- */
 @Component
 public class LoginSessionRegistry {
 
-    /** 在线用户信息 */
+    
     public record SessionUser(Long userId, String username, String role, String realName) {
     }
 
@@ -39,6 +35,13 @@ public class LoginSessionRegistry {
         }
     }
 
+    
+    public void removeByUserId(Long userId) {
+        if (userId != null) {
+            sessions.entrySet().removeIf(e -> userId.equals(e.getValue().userId()));
+        }
+    }
+
     public List<SessionUser> onlineList() {
         List<SessionUser> list = new ArrayList<>(sessions.values());
         list.sort((a, b) -> a.username().compareToIgnoreCase(b.username()));
@@ -49,7 +52,7 @@ public class LoginSessionRegistry {
         return sessions.size();
     }
 
-    /** 导出为 Map，方便返回给前端 */
+    
     public List<Map<String, Object>> onlineData() {
         List<Map<String, Object>> data = new ArrayList<>();
         for (SessionUser u : sessions.values()) {

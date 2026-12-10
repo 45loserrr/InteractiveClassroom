@@ -97,7 +97,6 @@
 
 <div class="container">
   <h1 class="page-title">课堂开设与课堂列表</h1>
-  <p class="page-desc">建课自动生成 6 位口令；列表支持按名称/口令/学期/状态查询，可导出课堂台账、打印信息卡与点名册。</p>
 
   <!-- ===================== 新建课堂 ===================== -->
   <div class="card">
@@ -129,7 +128,7 @@
     </div>
     <div class="btn-row" style="margin-top: 4px;">
       <button class="btn btn-primary" id="createBtn" onclick="createClassroom()">生成课堂口令</button>
-      <span class="muted">课程名必填，其余可以先不填，建好以后再改</span>
+      
     </div>
   </div>
 
@@ -138,7 +137,7 @@
     <p class="muted" id="resultName">课程名称</p>
     <div class="code-box">
       <div class="code-text" id="codeText">------</div>
-      <div class="muted">把这个口令投给学生，学生端输入即可入课</div>
+      
     </div>
     <div class="btn-row">
       <button class="btn" onclick="copyCode()">复制口令</button>

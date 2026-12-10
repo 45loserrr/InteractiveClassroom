@@ -28,16 +28,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * 模块 28：学科竞赛与大屏。
- * - GET    /api/screen/stats              大屏原有统计
- * - GET    /api/screen/rank               排行榜：签到速度前5 + 答题正确数前5 + 队伍得分榜
- * - GET    /api/screen/teams              竞赛队伍（含实时得分）
- * - POST   /api/screen/team               新建队伍（老师）
- * - PUT    /api/screen/team/{id}          修改队伍（老师）
- * - DELETE /api/screen/team/{id}          删除队伍（老师）
- * - GET    /api/screen/competition/export 导出赛果 CSV（老师）
- */
 @RestController
 @RequestMapping("/api/screen")
 public class ScreenController {
@@ -51,9 +41,7 @@ public class ScreenController {
     @Autowired private AnswerMapper     answerMapper;     // M4 答题
     @Autowired private CompTeamMapper   compTeamMapper;   // M5 竞赛队伍
 
-    // ============================================================
     // 一、大屏原有统计（保持原样，前端继续用）
-    // ============================================================
     @GetMapping("/stats")
     public Result stats(@RequestParam Long classroomId) {
         Classroom classroom = classroomMapper.selectById(classroomId);
@@ -74,7 +62,8 @@ public class ScreenController {
         if (!exercises.isEmpty()) {
             List<Long> exerciseIds = exercises.stream().map(Exercise::getId).collect(Collectors.toList());
             List<Answer> answers = answerMapper.selectList(
-                new LambdaQueryWrapper<Answer>().in(Answer::getExerciseId, exerciseIds));
+                new LambdaQueryWrapper<Answer>().in(Answer::getExerciseId, exerciseIds)
+                        .isNull(Answer::getBatchId));
             for (Answer a : answers) {
                 answersByExercise.computeIfAbsent(a.getExerciseId(), k -> new ArrayList<>()).add(a);
             }
@@ -137,9 +126,7 @@ public class ScreenController {
         return Result.ok(data);
     }
 
-    // ============================================================
     // 二、排行榜（大屏 3 秒轮询，无状态，随便刷）
-    // ============================================================
     @GetMapping("/rank")
     public Result rank(@RequestParam Long classroomId) {
         Classroom classroom = classroomMapper.selectById(classroomId);
@@ -186,9 +173,7 @@ public class ScreenController {
         return Result.ok(data);
     }
 
-    // ============================================================
     // 三、竞赛队伍增删改查
-    // ============================================================
     @GetMapping("/teams")
     public Result teams(@RequestParam Long classroomId) {
         // 复用排行榜的算法，保证组队页和大屏看到同一个分数
@@ -196,7 +181,7 @@ public class ScreenController {
         return Result.ok(sortedTeams(classroomId, correctByStudent, studentNames()));
     }
 
-    /** 新建队伍：{ classroomId, name, memberIds:[2,3] } */
+    
     @PostMapping("/team")
     public Result createTeam(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -254,7 +239,7 @@ public class ScreenController {
         return Result.ok(null);
     }
 
-    /** 导出赛果 CSV：排名,队名,队员,答对题数 */
+    
     @GetMapping(value = "/competition/export", produces = "text/csv;charset=UTF-8")
     public ResponseEntity<byte[]> exportCompetition(@RequestParam Long classroomId,
                                                     HttpServletRequest request) {
@@ -288,9 +273,7 @@ public class ScreenController {
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    // ============================================================
     // 四、内部小工具
-    // ============================================================
 
     private List<Exercise> exercisesOf(Long classroomId) {
         return exerciseMapper.selectList(
@@ -299,7 +282,7 @@ public class ScreenController {
                 .orderByAsc(Exercise::getId));
     }
 
-    /** 全部学生 id -> 姓名，只查一次，避免循环里反复查库 */
+    
     private Map<Long, String> studentNames() {
         Map<Long, String> names = new HashMap<>();
         for (User u : userMapper.selectList(
@@ -309,7 +292,7 @@ public class ScreenController {
         return names;
     }
 
-    /** 每个学生答对了几题（只看本课堂题目） */
+    
     private Map<Long, Integer> correctCountByStudent(List<Exercise> exercises) {
         Map<Long, Integer> result = new HashMap<>();
         if (exercises.isEmpty()) return result;
@@ -320,7 +303,8 @@ public class ScreenController {
         }
         List<Long> ids = exercises.stream().map(Exercise::getId).collect(Collectors.toList());
         List<Answer> answers = answerMapper.selectList(
-            new LambdaQueryWrapper<Answer>().in(Answer::getExerciseId, ids));
+            new LambdaQueryWrapper<Answer>().in(Answer::getExerciseId, ids)
+                    .isNull(Answer::getBatchId));
         for (Answer a : answers) {
             String right = rightByExercise.get(a.getExerciseId());
             String choose = a.getChooseOption() == null ? "" : a.getChooseOption().trim().toUpperCase();
@@ -331,7 +315,7 @@ public class ScreenController {
         return result;
     }
 
-    /** count map -> 带排名的前 N 行，同分按 studentId 小在前 */
+    
     private List<Map<String, Object>> rankedByCount(Map<Long, Integer> counts,
                                                     Map<Long, String> names, int limit) {
         List<Map.Entry<Long, Integer>> sorted = new ArrayList<>(counts.entrySet());
@@ -354,7 +338,7 @@ public class ScreenController {
         return rows;
     }
 
-    /** 队伍按得分倒序，每行带 id/队名/队员/得分 */
+    
     private List<Map<String, Object>> sortedTeams(Long classroomId,
                                                   Map<Long, Integer> correctByStudent,
                                                   Map<Long, String> names) {
@@ -387,7 +371,7 @@ public class ScreenController {
         return rows;
     }
 
-    /** [2,3] / "2,3" 都转成 Long 列表，去重 */
+    
     private List<Long> parseIds(Object raw) {
         List<Long> ids = new ArrayList<>();
         if (raw == null) return ids;

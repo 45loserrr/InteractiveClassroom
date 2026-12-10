@@ -45,6 +45,15 @@
       </table>
       <p class="notice" id="messageTip" hidden></p>
     </div>
+
+    <div class="card" id="messageDetail" style="display:none;">
+      <h2 id="detailTitle"></h2>
+      <p class="muted" id="detailMeta"></p>
+      <div id="detailContent" style="white-space:pre-wrap;line-height:1.7;"></div>
+      <div style="margin-top:12px;">
+        <button class="btn" onclick="closeMessageDetail()">关闭</button>
+      </div>
+    </div>
   </div>
 
   <div id="todoPanel" style="display:none;">
@@ -119,10 +128,13 @@
     document.getElementById('tabSend').className = name === 'send' ? 'btn btn-primary' : 'btn';
   }
 
+  var messageData = [];
+
   async function loadMessages() {
     var res = await myFetch('/api/message/my', 'GET');
     if (res.code !== 200) return;
     var rows = res.data || [];
+    messageData = rows;
     var html = '';
     for (var i = 0; i < rows.length; i++) {
       var m = rows[i];
@@ -166,11 +178,24 @@
   }
 
   function viewMessage(id) {
-    var res = document.querySelectorAll('#messageBody tr');
-    var found = null;
-    var tds = document.getElementById('messageBody').querySelectorAll('tr');
-    // 简单起见：直接从表格里读当前行的标题，弹完整内容用 title 属性
-    alert('点击“已读”后再刷新可看详情。');
+    var msg = null;
+    for (var i = 0; i < messageData.length; i++) {
+      if (messageData[i].id === id) {
+        msg = messageData[i];
+        break;
+      }
+    }
+    if (!msg) return;
+    document.getElementById('detailTitle').textContent = msg.title;
+    document.getElementById('detailMeta').textContent =
+      '发送人：' + msg.senderName + '　时间：' + msg.createTime;
+    document.getElementById('detailContent').textContent = msg.content;
+    document.getElementById('messageDetail').style.display = 'block';
+    document.getElementById('messageDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closeMessageDetail() {
+    document.getElementById('messageDetail').style.display = 'none';
   }
 
   async function loadTodos() {

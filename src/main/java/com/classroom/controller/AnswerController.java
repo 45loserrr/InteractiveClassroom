@@ -19,10 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * M4 答题：POST /api/answer
- * 对错由后端查 exercise.answer 判断，不信前端。
- */
 @RestController
 @RequestMapping("/api/answer")
 public class AnswerController {
@@ -54,10 +50,14 @@ public class AnswerController {
             return Result.error("题目不存在");
         }
 
-        // 2. 同一学生不能重复答同一题（批次内按批次区分）
+        // 同一学生同一题/同一批次只允许答一次；课堂正式答题只与 batch_id 为空的行判重
         QueryWrapper<Answer> wrapper = new QueryWrapper<>();
         wrapper.eq("exercise_id", exerciseId).eq("student_id", studentId);
-        if (req.getBatchId() != null) wrapper.eq("batch_id", req.getBatchId());
+        if (req.getBatchId() != null) {
+            wrapper.eq("batch_id", req.getBatchId());
+        } else {
+            wrapper.isNull("batch_id");
+        }
         Long count = answerMapper.selectCount(wrapper);
         if (count != null && count > 0) {
             return Result.error("你已经答过这题了");
@@ -82,7 +82,6 @@ public class AnswerController {
         return Result.ok("提交成功", data);
     }
 
-    // M4 新增：我的答题记录/成绩  GET /api/answer/my?studentId=2
     @GetMapping("/my")
     public Result my(@RequestParam Long studentId) {
         if (studentId == null || studentId <= 0) {
@@ -129,7 +128,6 @@ public class AnswerController {
         return Result.ok(data);
     }
 
-    // M4 新增：错题本  GET /api/answer/wrong?studentId=2&classroomId=1
     @GetMapping("/wrong")
     public Result wrong(@RequestParam Long studentId, @RequestParam Long classroomId) {
         if (studentId == null || studentId <= 0 || classroomId == null || classroomId <= 0) {

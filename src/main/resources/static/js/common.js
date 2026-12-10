@@ -20,8 +20,6 @@ window.logout = function () {
 
 // ---------- 2. 请求封装 ----------
 // 用法：
-//   const res = await myFetch('/api/classroom/list', 'GET');
-//   const res = await myFetch('/api/checkin', 'POST', { classroomId: 1 });
 // 返回：{ code, msg, data }
 window.myFetch = async function (url, method, data) {
   method = method || 'GET';
@@ -70,8 +68,6 @@ window.getLoginUser = function () {
 
 // ---------- 4. 登录校验 ----------
 // 用法：
-//   var user = checkLogin();            // 只要登录就行
-//   var user = checkLogin('teacher');   // 必须是老师
 // 返回 null 表示没登录 / 角色不对，页面已经自动跳走了
 window.checkLogin = function (needRole) {
   var user = getLoginUser();
@@ -138,7 +134,12 @@ window.renderMenu = async function () {
           href += '?classroomId=' + cid;
         }
       }
-      var active = current === item.path || current.indexOf(item.path) === 0 ? ' active' : '';
+      var active = '';
+      if (current === item.path) {
+        active = ' active';
+      } else if (item.path.slice(-1) !== '/' && current.indexOf(item.path) === 0) {
+        active = ' active';
+      }
       html += '<a href="' + href + '" class="menu-item' + active + '">' + escapeHtml(item.name) + '</a>';
     }
     box.innerHTML = html;

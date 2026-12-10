@@ -12,6 +12,7 @@ import com.classroom.mapper.UserMapper;
 import com.classroom.session.LoginSessionRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,10 +31,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * PM 负责的管理接口：用户管理、登录日志、在线会话、统计、菜单管理。
- * 除 /api/menu/tree 外，这里全部要求老师角色。
- */
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
@@ -49,6 +46,9 @@ public class AdminController {
 
     @Autowired
     private LoginSessionRegistry sessionRegistry;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     // ---------------- 用户管理 ----------------
 
@@ -145,6 +145,9 @@ public class AdminController {
         u.setPhone(body.getPhone());
         u.setEmail(body.getEmail());
         userMapper.updateById(u);
+        if (u.getStatus() != null && u.getStatus() == 0) {
+            sessionRegistry.removeByUserId(id);
+        }
         return Result.ok("保存成功", null);
     }
 
@@ -179,11 +182,19 @@ public class AdminController {
         if (me != null && me.userId().equals(id)) {
             return Result.error("不能删除自己");
         }
+        Long linked = jdbcTemplate.queryForObject(
+                "select (select count(*) from checkin where student_id = ?) " +
+                "+ (select count(*) from answer where student_id = ?) " +
+                "+ (select count(*) from classroom_member where user_id = ?) " +
+                "+ (select count(*) from homework_submit where student_id = ?)",
+                Long.class, id, id, id, id);
+        if (linked != null && linked > 0) {
+            return Result.error("该用户已有签到/答题/名单/作业数据，请改为禁用");
+        }
         userMapper.deleteById(id);
+        sessionRegistry.removeByUserId(id);
         return Result.ok("已删除", null);
     }
-
-    // ---------------- 登录日志 / 在线 / 统计 ----------------
 
     @GetMapping("/logs")
     public Result logs(@RequestParam(required = false) String keyword, HttpServletRequest request) {
