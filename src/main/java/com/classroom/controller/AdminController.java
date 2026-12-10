@@ -139,9 +139,22 @@ public class AdminController {
         if (!"teacher".equals(role) && !"student".equals(role)) {
             return Result.error("角色只能是 teacher 或 student");
         }
+        int status = body.getStatus() == null ? u.getStatus() : body.getStatus();
+        LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
+        if (me != null && me.userId().equals(id)
+                && (!role.equals(u.getRole()) || status == 0)) {
+            return Result.error("不能修改自己的角色或禁用自己");
+        }
+        if ("teacher".equals(u.getRole()) && (!"teacher".equals(role) || status == 0)) {
+            Long others = userMapper.selectCount(new QueryWrapper<User>()
+                    .eq("role", "teacher").eq("status", 1).ne("id", id));
+            if (others == null || others == 0) {
+                return Result.error("至少要保留一个正常老师账号");
+            }
+        }
         u.setRealName(body.getRealName() == null || body.getRealName().isBlank() ? u.getRealName() : body.getRealName().trim());
         u.setRole(role);
-        u.setStatus(body.getStatus() == null ? u.getStatus() : body.getStatus());
+        u.setStatus(status);
         u.setPhone(body.getPhone());
         u.setEmail(body.getEmail());
         userMapper.updateById(u);
@@ -186,10 +199,19 @@ public class AdminController {
                 "select (select count(*) from checkin where student_id = ?) " +
                 "+ (select count(*) from answer where student_id = ?) " +
                 "+ (select count(*) from classroom_member where user_id = ?) " +
-                "+ (select count(*) from homework_submit where student_id = ?)",
-                Long.class, id, id, id, id);
+                "+ (select count(*) from homework_submit where student_id = ?) " +
+                "+ (select count(*) from classroom where teacher_id = ?)",
+                Long.class, id, id, id, id, id);
         if (linked != null && linked > 0) {
-            return Result.error("该用户已有签到/答题/名单/作业数据，请改为禁用");
+            return Result.error("该用户已有课堂/签到/答题/名单/作业数据，请改为禁用");
+        }
+        User target = userMapper.selectById(id);
+        if (target != null && "teacher".equals(target.getRole())) {
+            Long others = userMapper.selectCount(new QueryWrapper<User>()
+                    .eq("role", "teacher").eq("status", 1).ne("id", id));
+            if (others == null || others == 0) {
+                return Result.error("至少要保留一个正常老师账号");
+            }
         }
         userMapper.deleteById(id);
         sessionRegistry.removeByUserId(id);

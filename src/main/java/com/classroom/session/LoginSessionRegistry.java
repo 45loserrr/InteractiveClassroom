@@ -49,13 +49,19 @@ public class LoginSessionRegistry {
     }
 
     public int onlineCount() {
-        return sessions.size();
+        return (int) sessions.values().stream()
+                .map(SessionUser::userId)
+                .distinct()
+                .count();
     }
 
-    
     public List<Map<String, Object>> onlineData() {
-        List<Map<String, Object>> data = new ArrayList<>();
+        Map<Long, SessionUser> unique = new LinkedHashMap<>();
         for (SessionUser u : sessions.values()) {
+            unique.putIfAbsent(u.userId(), u);
+        }
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (SessionUser u : unique.values()) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("userId", u.userId());
             m.put("username", u.username());
