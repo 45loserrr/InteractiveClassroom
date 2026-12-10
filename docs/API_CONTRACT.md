@@ -696,3 +696,16 @@ document.getElementById('tbody').innerHTML = html;
 ---
 
 **最后再说一遍：谁改字段名谁负责请全组喝奶茶。**
+
+## M3 模块 12 · 成绩分析与公示
+
+执行 `sql/V5__grade_publication.sql` 初始化公示表和菜单。教师接口使用当前登录教师并检查课堂归属。
+
+| 方法与路径 | 参数或请求体 | data |
+| --- | --- | --- |
+| GET `/api/grade/analysis` | `classroomId`、可选 `batchId`、`keyword`、`sortBy=score/rate/abnormal` | `grades`（含逐题得分）、`questions`、`bands`、`batches`、`publication` |
+| PUT `/api/grade/publication` | `classroomId, batchId, startTime, endTime, showScore, showRank, showDetail` | null |
+| DELETE `/api/grade/publication` | `classroomId` | null |
+| GET `/api/grade/my` | 当前登录学生 | 公示期内的本人记录，字段依公示范围返回 |
+
+一个课堂保存一份公示配置，起始含，结束不含。全部题目模式每题 1 分，批次模式使用批次题目及分值。现有答题记录按题目关联，重复提交取最后一条并标记，批次复用同题时共用这条记录。名单显示已作答学生。知识点统计简化为逐题正确率。导出使用 CSV；打印使用浏览器打印。

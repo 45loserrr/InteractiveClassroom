@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>我的公示成绩</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/report/report-tools.css">
+</head>
+<body>
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links"><a href="/student/">签到</a><a href="/student/answer.html">答题</a><span class="user" id="userName"></span><a href="javascript:logout()">退出</a></div>
+</div>
+<main class="container">
+  <h1 class="page-title">我的公示成绩</h1>
+  <p id="status" role="status">正在读取成绩…</p>
+  <div id="grades"></div>
+</main>
+<script src="/js/common.js"></script>
+<script src="/report/report-tools.js"></script>
+<script>
+const user = checkLogin('student');
+if (user) {
+  fillUser();
+  loadGrades();
+}
+
+async function loadGrades() {
+  const result = await myFetch('/api/grade/my');
+  const status = document.getElementById('status');
+  if (result.code !== 200 || !result.data.length) {
+    status.textContent = result.code === 200 ? '暂无可查看的公示成绩。' : result.msg;
+    return;
+  }
+  status.textContent = '';
+  for (const grade of result.data) {
+    const card = document.createElement('section');
+    card.className = 'card';
+    const heading = document.createElement('h2');
+    heading.textContent = grade.classroomName;
+    const summary = document.createElement('p');
+    const fields = ['公示截止 ' + grade.endTime];
+    if (grade.score !== undefined) fields.push('得分 ' + grade.score + '/' + grade.maxScore);
+    if (grade.rank !== undefined) fields.push('第 ' + grade.rank + ' 名');
+    summary.textContent = fields.join(' · ');
+    card.append(heading, summary);
+    if (grade.details) {
+      const wrap = document.createElement('div');
+      wrap.className = 'report-scroll';
+      const table = document.createElement('table');
+      table.className = 'table';
+      reportTable(table, ['题目', '我的选择', '得分'],
+        grade.details.map(item => [item.title, item.choice, item.score + '/' + item.maxScore]));
+      wrap.appendChild(table);
+      card.appendChild(wrap);
+    }
+    document.getElementById('grades').appendChild(card);
+  }
+}
+</script>
+</body>
+</html>
