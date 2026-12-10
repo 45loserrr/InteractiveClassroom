@@ -11,7 +11,7 @@
   const editorForm = byId('memberForm');
   const status = byId('memberNotice');
   const roles = { student: '学生', assistant: '助教', audit: '旁听' };
-  const sources = { manual: '手工添加', import: 'CSV 导入', code: '口令入课' };
+  const sources = { manual: '手工添加', import: 'CSV 导入', code: '口令入课', roster: '名单导入' };
   const headings = ['学号', '姓名', '课堂昵称', '账号', '绑定状态', '角色', '来源', '加入时间', '课堂活动'];
   let currentPage = 1;
   let requestVersion = 0;

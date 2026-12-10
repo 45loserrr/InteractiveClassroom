@@ -34,19 +34,19 @@ INSERT INTO `classroom` (`id`, `code`, `name`, `teacher_id`, `status`, `start_da
 (2, 'DS2026', '数据结构', 1, 1, '2026-09-01', '2027-01-10', '2026秋', 'free'),
 (3, 'DB2026', '数据库原理', 1, 1, '2026-09-01', '2027-01-10', '2026秋', 'code');
 
-INSERT INTO `classroom_member` (`id`, `classroom_id`, `user_id`, `student_no`, `role`, `source`, `join_time`, `roster_name`, `expected_username`) VALUES
-(1, 1, 2, '20260101', 'student', 'roster', '2026-09-02 08:30:00', '张三', 'stu01'),
-(2, 1, 3, '20260102', 'student', 'roster', '2026-09-02 08:31:00', '李四', 'stu02'),
-(3, 1, 4, '20260103', 'student', 'roster', '2026-09-02 08:32:00', '王五', 'stu03'),
-(4, 1, 5, '20260104', 'student', 'roster', '2026-09-02 08:33:00', '赵六', 'stu04'),
-(5, 1, 6, '20260105', 'student', 'roster', '2026-09-02 08:34:00', '孙七', 'stu05'),
-(6, 1, 7, '20260106', 'student', 'roster', '2026-09-02 08:35:00', '周八', 'stu06'),
-(7, 2, 2, '20260201', 'student', 'roster', '2026-09-03 09:00:00', '张三', 'stu01'),
-(8, 2, 3, '20260202', 'student', 'roster', '2026-09-03 09:01:00', '李四', 'stu02'),
-(9, 2, 5, '20260204', 'student', 'roster', '2026-09-03 09:03:00', '赵六', 'stu04'),
-(10, 2, 6, '20260205', 'student', 'roster', '2026-09-03 09:04:00', '孙七', 'stu05'),
-(11, 3, 4, '20260303', 'student', 'roster', '2026-09-04 10:00:00', '王五', 'stu03'),
-(12, 3, 7, '20260306', 'student', 'roster', '2026-09-04 10:01:00', '周八', 'stu06');
+INSERT INTO `classroom_member` (`id`, `classroom_id`, `user_id`, `student_no`, `role`, `source`, `join_time`, `roster_name`, `expected_username`, `nickname`) VALUES
+(1, 1, 2, '20260101', 'student', 'import', '2026-09-02 08:30:00', '张三', 'stu01', '小张'),
+(2, 1, 3, '20260102', 'student', 'import', '2026-09-02 08:31:00', '李四', 'stu02', '小李'),
+(3, 1, 4, '20260103', 'student', 'code', '2026-09-02 08:32:00', '王五', 'stu03', '小王'),
+(4, 1, 5, '20260104', 'student', 'code', '2026-09-02 08:33:00', '赵六', 'stu04', '小赵'),
+(5, 1, 6, '20260105', 'student', 'manual', '2026-09-02 08:34:00', '孙七', 'stu05', '小孙'),
+(6, 1, 7, '20260106', 'student', 'manual', '2026-09-02 08:35:00', '周八', 'stu06', '小周'),
+(7, 2, 2, '20260201', 'student', 'import', '2026-09-03 09:00:00', '张三', 'stu01', '小张'),
+(8, 2, 3, '20260202', 'student', 'import', '2026-09-03 09:01:00', '李四', 'stu02', '小李'),
+(9, 2, 5, '20260204', 'student', 'code', '2026-09-03 09:03:00', '赵六', 'stu04', '小赵'),
+(10, 2, 6, '20260205', 'student', 'manual', '2026-09-03 09:04:00', '孙七', 'stu05', '小孙'),
+(11, 3, 4, '20260303', 'student', 'code', '2026-09-04 10:00:00', '王五', 'stu03', '小王'),
+(12, 3, 7, '20260306', 'student', 'manual', '2026-09-04 10:01:00', '周八', 'stu06', '小周');
 
 INSERT INTO `exercise` (`id`, `classroom_id`, `title`, `options`, `answer`, `analysis`, `type`, `difficulty`, `knowledge`) VALUES
 (1, 1, 'HTTP 协议默认端口是？', 'A.80|B.443|C.8080|D.3306', 'A', 'HTTP 默认使用 80 端口，HTTPS 默认 443，8080 常用于开发/代理，3306 是 MySQL。', 'single', 'easy', '网络基础'),
