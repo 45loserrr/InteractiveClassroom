@@ -1,30 +1,37 @@
 package com.classroom.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.classroom.common.AuthUtil;
 import com.classroom.common.Result;
-import com.classroom.entity.Answer;
 import com.classroom.entity.Checkin;
 import com.classroom.entity.Classroom;
 import com.classroom.entity.Exercise;
 import com.classroom.entity.User;
-import com.classroom.mapper.AnswerMapper;
 import com.classroom.mapper.CheckinMapper;
 import com.classroom.mapper.ClassroomMapper;
 import com.classroom.mapper.ExerciseMapper;
 import com.classroom.mapper.UserMapper;
+import com.classroom.session.LoginSessionRegistry;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,59 +40,76 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /**
- * 建课相关接口（M2 负责）。
+ * 模块 2：课堂开设与课堂列表（M2 陈嘉）。
  *
- * POST /api/classroom          建课，生成 6 位课堂口令
- * GET  /api/classroom/list     课堂列表（可按 teacherId 过滤）
- * GET  /api/classroom/byCode   按口令查课堂（给 M1 签到用）
- * DELETE /api/classroom/{id}   删课，连带删掉这堂课的答题、题目、签到
+ * POST   /api/classroom                建课（课程名、起止时间、学期、入课方式，生成口令）
+ * GET    /api/classroom/list           课堂列表（按名称/编号/学期/状态查询，支持排序，带统计）
+ * PUT    /api/classroom/{id}           改名称/起止时间/入课方式
+ * POST   /api/classroom/{id}/close     结课
+ * POST   /api/classroom/{id}/reopen    重新开课
+ * DELETE /api/classroom/{id}           删课：无成员无互动才允许，否则只能结课
+ * GET    /api/classroom/{id}/stats     课堂主页统计（成员数、互动场次、均分…）
+ * GET    /api/classroom/{id}/roster    点名册
+ * GET    /api/classroom/export         导出课堂台账 CSV
+ * GET    /api/classroom/byCode         按口令查课堂（M1 签到用）
  *
- * 注意：接口返回统一走 Result，字段一律小驼峰，别乱改（契约第 7 节奶茶条款）。
+ * 归属一律用当前登录用户判断，不再相信前端传的 teacherId。
  */
 @RestController
 @RequestMapping("/api/classroom")
 public class ClassroomController {
 
-    /**
-     * 口令字符集：去掉容易看错的 I、O、0、1，
-     * 学生手输口令时不会把 O 打成 0。
-     */
+    /** 口令字符集：去掉容易看错的 I、O、0、1 */
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-    /** 口令长度，契约要求 6 位 */
     private static final int CODE_LENGTH = 6;
 
-    /** 生成口令时最多重试次数，防止极小概率一直撞码 */
     private static final int CODE_RETRY = 12;
+
+    /** 允许的入课方式 */
+    private static final Set<String> JOIN_MODES = Set.of("code", "free");
+
+    /** 排序白名单：前端只能传这些列名，避免注入 */
+    private static final Map<String, String> SORT_COLUMNS = Map.of(
+            "id", "id",
+            "name", "name",
+            "status", "status",
+            "startDate", "start_date",
+            "endDate", "end_date",
+            "memberCount", "id"
+    );
 
     @Autowired
     private ClassroomMapper classroomMapper;
 
-    /** 查老师姓名要用 PM 的 UserMapper，只调用，不修改 */
     @Autowired
     private UserMapper userMapper;
 
-    /**
-     * 删课要连带清掉这堂课的题目、答题、签到。
-     * 这三个 Mapper 分属 M4、M1，我只注入调用，不改他们的文件。
-     */
     @Autowired
     private ExerciseMapper exerciseMapper;
 
     @Autowired
-    private AnswerMapper answerMapper;
-
-    @Autowired
     private CheckinMapper checkinMapper;
 
+    /** 成员表、答题统计都用 SQL 直接查，classroom_member 是 V4 的表，只读不建 */
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    // ---------------------------------------------------------------- 建课
+
     /**
-     * 建课。
-     * 请求：{ "name": "软件工程", "teacherId": 1 }
-     * 返回：{ id, code, name, teacherId, teacherName }
+     * 建课。请求：{ name, startDate, endDate, term, joinMode }
+     * 返回：{ id, code, name, status, startDate, endDate, term, joinMode, teacherName }
      */
     @PostMapping
-    public Result create(@RequestBody Classroom classroom) {
-        String name = trim(classroom.getName());
+    public Result create(@RequestBody Classroom body, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
+
+        String name = trim(body.getName());
         if (name.isEmpty()) {
             return Result.error("课程名称不能为空");
         }
@@ -93,21 +117,17 @@ public class ClassroomController {
             return Result.error("课程名称最多 100 个字");
         }
 
-        Long teacherId = classroom.getTeacherId();
-        if (teacherId == null) {
-            return Result.error("老师 id 不能为空，请重新登录");
+        String joinMode = normalizeJoinMode(body.getJoinMode());
+        String term = trim(body.getTerm());
+        if (term.length() > 50) {
+            return Result.error("学期最多 50 个字");
         }
 
-        // 老师必须是数据库里真实存在的 teacher 账号，防止前端乱传 id
-        User teacher = userMapper.selectById(teacherId);
-        if (teacher == null) {
-            return Result.error("老师账号不存在，请重新登录");
-        }
-        if (!"teacher".equals(teacher.getRole())) {
-            return Result.error("只有老师才能建课");
+        String dateError = checkDateRange(body.getStartDate(), body.getEndDate());
+        if (dateError != null) {
+            return Result.error(dateError);
         }
 
-        // 生成一个数据库里还没用过的 6 位口令
         String code = generateUniqueCode();
         if (code == null) {
             return Result.error("课堂口令生成失败，请重试");
@@ -116,37 +136,319 @@ public class ClassroomController {
         Classroom row = new Classroom();
         row.setName(name);
         row.setCode(code);
-        row.setTeacherId(teacherId);
+        row.setTeacherId(me.userId());
+        row.setStatus(1);
+        row.setStartDate(body.getStartDate());
+        row.setEndDate(body.getEndDate());
+        row.setTerm(term.isEmpty() ? null : term);
+        row.setJoinMode(joinMode);
         classroomMapper.insert(row);
 
-        // teacherName 数据库没有，返回前手动补上
-        row.setTeacherName(displayName(teacher));
-
+        row.setTeacherName(me.realName() == null || me.realName().isEmpty() ? me.username() : me.realName());
         return Result.ok("创建成功", row);
     }
 
     /**
-     * 课堂列表。
-     * teacherId 不传就查全部，传了就只查这个老师的课。
+     * 课堂列表。查询参数都可不传：
+     * keyword 匹配课程名或口令，status 1/0，term 学期模糊，sortBy + order 排序。
      */
     @GetMapping("/list")
-    public Result list(@RequestParam(required = false) Long teacherId) {
-        QueryWrapper<Classroom> wrapper = new QueryWrapper<>();
-        if (teacherId != null) {
-            wrapper.eq("teacher_id", teacherId);
+    public Result list(@RequestParam(required = false) String keyword,
+                       @RequestParam(required = false) Integer status,
+                       @RequestParam(required = false) String term,
+                       @RequestParam(required = false) String sortBy,
+                       @RequestParam(required = false) String order,
+                       HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
         }
-        // 新建的课排前面，老师一眼能看到刚才建的
-        wrapper.orderByDesc("id");
+        Long me = AuthUtil.user(request).userId();
 
-        List<Classroom> rows = classroomMapper.selectList(wrapper);
+        List<Classroom> rows = classroomMapper.selectList(buildQuery(me, keyword, status, term, sortBy, order));
         fillTeacherNames(rows);
+        fillStats(rows);
+
+        // memberCount 是查出来的字段，SQL 里排不了，取回内存里再排
+        if ("memberCount".equals(trim(sortBy))) {
+            boolean asc = "asc".equalsIgnoreCase(trim(order));
+            rows.sort((a, b) -> {
+                int x = a.getMemberCount() == null ? 0 : a.getMemberCount();
+                int y = b.getMemberCount() == null ? 0 : b.getMemberCount();
+                return asc ? Integer.compare(x, y) : Integer.compare(y, x);
+            });
+        }
         return Result.ok(rows);
     }
 
+    // ---------------------------------------------------------------- 改课 / 结课
+
+    /** 改名称、起止时间、入课方式、学期。口令不变。 */
+    @PutMapping("/{id}")
+    public Result update(@PathVariable Long id, @RequestBody Classroom body, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        Classroom row = classroomMapper.selectById(id);
+        if (row == null) {
+            return Result.error("课堂不存在，可能已经被删了");
+        }
+        if (!AuthUtil.user(request).userId().equals(row.getTeacherId())) {
+            return Result.error("只能改自己建的课堂");
+        }
+
+        String name = trim(body.getName());
+        if (name.isEmpty()) {
+            return Result.error("课程名称不能为空");
+        }
+        if (name.length() > 100) {
+            return Result.error("课程名称最多 100 个字");
+        }
+        String dateError = checkDateRange(body.getStartDate(), body.getEndDate());
+        if (dateError != null) {
+            return Result.error(dateError);
+        }
+
+        row.setName(name);
+        row.setStartDate(body.getStartDate());
+        row.setEndDate(body.getEndDate());
+        String term = trim(body.getTerm());
+        row.setTerm(term.isEmpty() ? null : term);
+        row.setJoinMode(normalizeJoinMode(body.getJoinMode()));
+        classroomMapper.updateById(row);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", row.getId());
+        data.put("name", row.getName());
+        data.put("startDate", row.getStartDate());
+        data.put("endDate", row.getEndDate());
+        data.put("term", row.getTerm());
+        data.put("joinMode", row.getJoinMode());
+        return Result.ok("修改成功", data);
+    }
+
+    /** 结课：status 置 0，数据全部保留。 */
+    @PostMapping("/{id}/close")
+    public Result close(@PathVariable Long id, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        Classroom row = classroomMapper.selectById(id);
+        if (row == null) {
+            return Result.error("课堂不存在，可能已经被删了");
+        }
+        if (!AuthUtil.user(request).userId().equals(row.getTeacherId())) {
+            return Result.error("只能结自己建的课");
+        }
+        if (row.getStatus() != null && row.getStatus() == 0) {
+            return Result.error("这堂课已经结课了");
+        }
+        row.setStatus(0);
+        // 没填结课日期就补今天
+        if (row.getEndDate() == null) {
+            row.setEndDate(LocalDate.now());
+        }
+        classroomMapper.updateById(row);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", row.getId());
+        data.put("status", row.getStatus());
+        data.put("endDate", row.getEndDate());
+        return Result.ok("已结课，课堂数据全部保留", data);
+    }
+
+    /** 重新开课，方便演示和补录。 */
+    @PostMapping("/{id}/reopen")
+    public Result reopen(@PathVariable Long id, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        Classroom row = classroomMapper.selectById(id);
+        if (row == null) {
+            return Result.error("课堂不存在，可能已经被删了");
+        }
+        if (!AuthUtil.user(request).userId().equals(row.getTeacherId())) {
+            return Result.error("只能操作自己建的课堂");
+        }
+        row.setStatus(1);
+        classroomMapper.updateById(row);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", row.getId());
+        data.put("status", row.getStatus());
+        return Result.ok("已重新开课", data);
+    }
+
+    // ---------------------------------------------------------------- 删课
+
     /**
-     * 按口令查课堂，M1 的签到页在签到前先调这个接口。
-     * 查不到就返回 400 + 人话提示，前端 myFetch 会直接 alert 出来。
+     * 删课：只有「没有成员、没有题目、没有签到、没有答题」的课堂才允许真删。
+     * 已经有数据的课堂只能结课，避免误删学生记录。
      */
+    @DeleteMapping("/{id}")
+    public Result delete(@PathVariable Long id, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        Classroom row = classroomMapper.selectById(id);
+        if (row == null) {
+            return Result.error("课堂不存在，可能已经被删了");
+        }
+        if (!AuthUtil.user(request).userId().equals(row.getTeacherId())) {
+            return Result.error("只能删自己建的课堂");
+        }
+
+        long members = countMembers(id);
+        long exercises = countExercises(id);
+        long checkins = countCheckins(id);
+        long answers = countAnswers(id);
+        if (members + exercises + checkins + answers > 0) {
+            return Result.error("这堂课已经有数据（成员 " + members + "、题目 " + exercises +
+                    "、签到 " + checkins + "、答题 " + answers + "），只能结课，不能删除");
+        }
+
+        classroomMapper.deleteById(id);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("id", id);
+        data.put("mode", "delete");
+        return Result.ok("已删除", data);
+    }
+
+    // ---------------------------------------------------------------- 统计 / 点名册
+
+    /** 课堂主页统计：成员数、互动场次、均分、签到率、作业情况。 */
+    @GetMapping("/{id}/stats")
+    public Result stats(@PathVariable Long id, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        Classroom row = classroomMapper.selectById(id);
+        if (row == null) {
+            return Result.error("课堂不存在，可能已经被删了");
+        }
+        if (!AuthUtil.user(request).userId().equals(row.getTeacherId())) {
+            return Result.error("这不是你名下的课堂");
+        }
+
+        long members = countMembers(id);
+        long exercises = countExercises(id);
+        long checkins = countCheckins(id);
+        long answers = countAnswers(id);
+        double accuracy = accuracy(id);
+        long homeworkCount = safeCount("select count(*) from homework where classroom_id = ?", id);
+        long submitCount = safeCount("select count(*) from homework_submit s join homework h on s.homework_id = h.id where h.classroom_id = ?", id);
+
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("classroomId", id);
+        data.put("name", row.getName());
+        data.put("code", row.getCode());
+        data.put("status", row.getStatus());
+        data.put("startDate", row.getStartDate());
+        data.put("endDate", row.getEndDate());
+        data.put("term", row.getTerm());
+        data.put("joinMode", row.getJoinMode());
+        data.put("memberCount", members);
+        data.put("exerciseCount", exercises);
+        data.put("checkinCount", checkins);
+        data.put("answerCount", answers);
+        // 互动场次 = 签到人次 + 答题条数，口径写清楚，答辩时能解释
+        data.put("interactCount", checkins + answers);
+        data.put("accuracy", round1(accuracy));
+        // 课堂没有人工打分，平均分按答题正确率折算成百分制，答辩时按这个口径解释
+        data.put("avgScore", round1(accuracy));
+        // 签到率：签到人次 / 成员数，超过 100% 封顶
+        data.put("checkinRate", members == 0 ? 0.0 : round1(Math.min(100.0, checkins * 100.0 / members)));
+        data.put("homeworkCount", homeworkCount);
+        data.put("homeworkSubmitCount", submitCount);
+        return Result.ok(data);
+    }
+
+    /** 点名册：成员 + 学号 + 加入时间 + 签到次数。 */
+    @GetMapping("/{id}/roster")
+    public Result roster(@PathVariable Long id, HttpServletRequest request) {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            return denied;
+        }
+        Classroom row = classroomMapper.selectById(id);
+        if (row == null) {
+            return Result.error("课堂不存在，可能已经被删了");
+        }
+        if (!AuthUtil.user(request).userId().equals(row.getTeacherId())) {
+            return Result.error("这不是你名下的课堂");
+        }
+
+        String sql = "select m.user_id as userId, m.student_no as studentNo, m.role as role, " +
+                "m.source as source, m.join_time as joinTime, u.real_name as realName, u.username as username, " +
+                "(select count(*) from checkin c where c.classroom_id = m.classroom_id and c.student_id = m.user_id) as checkinCount " +
+                "from classroom_member m left join user u on u.id = m.user_id " +
+                "where m.classroom_id = ? order by m.id";
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, id);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("classroomId", id);
+        data.put("classroomName", row.getName());
+        data.put("joinMode", row.getJoinMode());
+        data.put("rows", rows);
+        data.put("total", rows.size());
+        return Result.ok(data);
+    }
+
+    // ---------------------------------------------------------------- 导出 CSV
+
+    /** 导出课堂台账：一行一节课，含统计列。 */
+    @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
+    public void export(@RequestParam(required = false) String keyword,
+                       @RequestParam(required = false) Integer status,
+                       @RequestParam(required = false) String term,
+                       HttpServletRequest request,
+                       HttpServletResponse response) throws IOException {
+        Result denied = AuthUtil.requireTeacher(request);
+        if (denied != null) {
+            response.setStatus(200);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"code\":400,\"msg\":\"" + denied.getMsg() + "\"}");
+            return;
+        }
+        Long me = AuthUtil.user(request).userId();
+
+        List<Classroom> rows = classroomMapper.selectList(buildQuery(me, keyword, status, term, "id", "desc"));
+        fillTeacherNames(rows);
+        fillStats(rows);
+
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("text/csv;charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment;filename=classroom-ledger-" + LocalDate.now() + ".csv");
+
+        PrintWriter writer = response.getWriter();
+        writer.write('\uFEFF');
+        writer.write("课堂编号,课程名称,课堂口令,学期,开课日期,结课日期,状态,入课方式,成员数,题目数,签到人次,答题条数,平均分\r\n");
+        for (Classroom row : rows) {
+            List<String> cells = new ArrayList<>();
+            cells.add(String.valueOf(row.getId()));
+            cells.add(csv(row.getName()));
+            cells.add(csv(row.getCode()));
+            cells.add(csv(row.getTerm()));
+            cells.add(row.getStartDate() == null ? "" : row.getStartDate().toString());
+            cells.add(row.getEndDate() == null ? "" : row.getEndDate().toString());
+            cells.add(row.getStatus() != null && row.getStatus() == 0 ? "已结课" : "进行中");
+            cells.add(csv("free".equals(row.getJoinMode()) ? "自由加入" : "口令入课"));
+            cells.add(String.valueOf(row.getMemberCount()));
+            cells.add(String.valueOf(row.getExerciseCount()));
+            cells.add(String.valueOf(row.getCheckinCount()));
+            cells.add(String.valueOf(row.getAnswerCount()));
+            cells.add(row.getAvgScore() == null ? "0" : String.valueOf(row.getAvgScore()));
+            writer.write(String.join(",", cells) + "\r\n");
+        }
+        writer.flush();
+    }
+
+    // ---------------------------------------------------------------- 按口令查课堂（M1 用）
+
     @GetMapping("/byCode")
     public Result byCode(@RequestParam(required = false) String code) {
         String normalized = trim(code).toUpperCase();
@@ -164,81 +466,131 @@ public class ClassroomController {
 
         Classroom row = rows.get(0);
         fillTeacherNames(rows);
+        if (row.getStatus() != null && row.getStatus() == 0) {
+            return Result.error("这堂课老师已经结课了，暂时不能签到");
+        }
         return Result.ok(row);
     }
 
-    /**
-     * 删课。
-     * DELETE /api/classroom/{id}?teacherId=1
-     * 返回：{ deletedCheckins, deletedExercises, deletedAnswers }
-     *
-     * 只能删自己建的课：先拿课堂的 teacher_id 和请求里的 teacherId 比，再动数据。
-     * 删除顺序是 answer → exercise → checkin → classroom，整段放在一个事务里，
-     * 中途失败整体回滚，不会出现"课还在、题没了"的半截状态。
-     */
-    @DeleteMapping("/{id}")
-    @Transactional(rollbackFor = Exception.class)
-    public Result delete(@PathVariable Long id,
-                         @RequestParam(required = false) Long teacherId) {
-        if (teacherId == null) {
-            return Result.error("老师 id 不能为空，请重新登录");
+    // ---------------------------------------------------------------- 私有工具
+
+    /** 列表和导出共用同一套查询条件，口径不会走偏 */
+    private QueryWrapper<Classroom> buildQuery(Long teacherId, String keyword, Integer status,
+                                               String term, String sortBy, String order) {
+        QueryWrapper<Classroom> wrapper = new QueryWrapper<>();
+        wrapper.eq("teacher_id", teacherId);
+        String kw = trim(keyword);
+        if (!kw.isEmpty()) {
+            wrapper.and(w -> w.like("name", kw).or().like("code", kw));
         }
-
-        Classroom classroom = classroomMapper.selectById(id);
-        if (classroom == null) {
-            return Result.error("课堂不存在，可能已经被删了");
+        if (status != null) {
+            wrapper.eq("status", status);
         }
-        if (!teacherId.equals(classroom.getTeacherId())) {
-            return Result.error("只能删自己建的课堂");
+        String tm = trim(term);
+        if (!tm.isEmpty()) {
+            wrapper.like("term", tm);
         }
-
-        // 1. 先找出这堂课的所有题目。答题表只有 exercise_id，没有课堂字段，
-        //    所以要先按课堂查题，再按题 id 删答题。
-        QueryWrapper<Exercise> exerciseQuery = new QueryWrapper<>();
-        exerciseQuery.eq("classroom_id", id);
-        List<Exercise> exercises = exerciseMapper.selectList(exerciseQuery);
-
-        List<Long> exerciseIds = new ArrayList<>();
-        for (Exercise one : exercises) {
-            exerciseIds.add(one.getId());
-        }
-
-        long deletedAnswers = 0;
-        if (!exerciseIds.isEmpty()) {
-            QueryWrapper<Answer> answerQuery = new QueryWrapper<>();
-            answerQuery.in("exercise_id", exerciseIds);
-            Long answerCount = answerMapper.selectCount(answerQuery);
-            deletedAnswers = answerCount == null ? 0 : answerCount;
-            answerMapper.delete(answerQuery);
-        }
-
-        // 2. 删题目（上一步已经把它们的答题记录清掉了）
-        QueryWrapper<Exercise> exerciseDelete = new QueryWrapper<>();
-        exerciseDelete.eq("classroom_id", id);
-        Long exerciseCount = exerciseMapper.selectCount(exerciseDelete);
-        long deletedExercises = exerciseCount == null ? 0 : exerciseCount;
-        exerciseMapper.delete(exerciseDelete);
-
-        // 3. 删签到
-        QueryWrapper<Checkin> checkinQuery = new QueryWrapper<>();
-        checkinQuery.eq("classroom_id", id);
-        Long checkinCount = checkinMapper.selectCount(checkinQuery);
-        long deletedCheckins = checkinCount == null ? 0 : checkinCount;
-        checkinMapper.delete(checkinQuery);
-
-        // 4. 最后删课堂本身
-        classroomMapper.deleteById(id);
-
-        Map<String, Object> data = new HashMap<>();
-        data.put("deletedCheckins", deletedCheckins);
-        data.put("deletedExercises", deletedExercises);
-        data.put("deletedAnswers", deletedAnswers);
-        return Result.ok("删除成功", data);
+        String column = SORT_COLUMNS.getOrDefault(trim(sortBy), "id");
+        boolean asc = "asc".equalsIgnoreCase(trim(order));
+        wrapper.orderBy(true, asc, column);
+        return wrapper;
     }
 
-    // ---------------- 私有工具方法 ----------------
+    private String checkDateRange(LocalDate start, LocalDate end) {
+        if (start != null && end != null && end.isBefore(start)) {
+            return "结课日期不能早于开课日期";
+        }
+        return null;
+    }
 
-    /** 随机生成一个当前数据库里没被占用的口令 */
+    private String normalizeJoinMode(String raw) {
+        String mode = trim(raw).toLowerCase();
+        return JOIN_MODES.contains(mode) ? mode : "code";
+    }
+
+    private long countMembers(Long classroomId) {
+        return safeCount("select count(*) from classroom_member where classroom_id = ?", classroomId);
+    }
+
+    private long countExercises(Long classroomId) {
+        QueryWrapper<Exercise> wrapper = new QueryWrapper<>();
+        wrapper.eq("classroom_id", classroomId);
+        Long count = exerciseMapper.selectCount(wrapper);
+        return count == null ? 0 : count;
+    }
+
+    private long countCheckins(Long classroomId) {
+        QueryWrapper<Checkin> wrapper = new QueryWrapper<>();
+        wrapper.eq("classroom_id", classroomId);
+        Long count = checkinMapper.selectCount(wrapper);
+        return count == null ? 0 : count;
+    }
+
+    /** 答题表没有课堂字段，只能按题目反查 */
+    private long countAnswers(Long classroomId) {
+        return safeCount("select count(*) from answer a join exercise e on a.exercise_id = e.id where e.classroom_id = ?", classroomId);
+    }
+
+    private double accuracy(Long classroomId) {
+        try {
+            Map<String, Object> row = jdbcTemplate.queryForMap(
+                    "select count(*) as total, sum(case when a.choose_option = e.answer then 1 else 0 end) as rightCount " +
+                            "from answer a join exercise e on a.exercise_id = e.id where e.classroom_id = ?", classroomId);
+            long total = toLong(row.get("total"));
+            long right = toLong(row.get("rightCount"));
+            if (total <= 0) {
+                return 0.0;
+            }
+            return right * 100.0 / total;
+        } catch (Exception e) {
+            return 0.0;
+        }
+    }
+
+    private long safeCount(String sql, Long arg) {
+        try {
+            Map<String, Object> row = jdbcTemplate.queryForMap(sql, arg);
+            if (row.isEmpty()) {
+                return 0;
+            }
+            return toLong(row.values().iterator().next());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private long toLong(Object value) {
+        if (value == null) {
+            return 0;
+        }
+        if (value instanceof Number n) {
+            return n.longValue();
+        }
+        try {
+            return Long.parseLong(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private double round1(double value) {
+        return Math.round(value * 10) / 10.0;
+    }
+
+    /** 列表统计：成员数、题目数、签到、答题、均分一次补齐 */
+    private void fillStats(List<Classroom> rows) {
+        if (rows == null || rows.isEmpty()) {
+            return;
+        }
+        for (Classroom row : rows) {
+            row.setMemberCount((int) countMembers(row.getId()));
+            row.setExerciseCount((int) countExercises(row.getId()));
+            row.setCheckinCount((int) countCheckins(row.getId()));
+            row.setAnswerCount((int) countAnswers(row.getId()));
+            row.setAvgScore(round1(accuracy(row.getId())));
+        }
+    }
+
     private String generateUniqueCode() {
         for (int i = 0; i < CODE_RETRY; i++) {
             String candidate = randomCode();
@@ -261,7 +613,6 @@ public class ClassroomController {
         return builder.toString();
     }
 
-    /** 批量补老师姓名，避免一条一条查 */
     private void fillTeacherNames(List<Classroom> rows) {
         if (rows == null || rows.isEmpty()) {
             return;
@@ -283,7 +634,6 @@ public class ClassroomController {
         }
     }
 
-    /** 姓名没填就用账号名兜底，保证前端不会显示 null */
     private String displayName(User user) {
         if (user == null) {
             return "";
@@ -294,5 +644,14 @@ public class ClassroomController {
 
     private String trim(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    /** CSV 单元格转义：含逗号、引号、换行时加引号 */
+    private String csv(String value) {
+        String text = value == null ? "" : value;
+        if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
+            return "\"" + text.replace("\"", "\"\"") + "\"";
+        }
+        return text;
     }
 }

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>竞赛组队 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <style>
+    .row-flex { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .member-box { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+    .member-box label { display: inline-flex; align-items: center; gap: 4px; font-weight: normal; }
+    .rank-badge { display: inline-block; min-width: 24px; padding: 2px 6px; border-radius: 4px; background: #e8f0fe; color: #1a73e8; font-weight: 700; }
+    .rank-1 { background: #ffd54f; color: #7a5b00; }
+    .score { font-size: 18px; font-weight: 700; color: #2e7d32; }
+    .table-scroll { overflow-x: auto; }
+    @media print {
+      .navbar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .container { margin: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/publish.html">发题</a>
+    <a href="/teacher/dashboard.html">教学总览</a>
+    <a href="/teacher/competition.html" class="active">竞赛组队</a>
+    <a href="/teacher/mood.html">心情反馈</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1>学科竞赛与组队</h1>
+  <p class="page-desc">简化做法：组好队后，队伍得分 = 队员答对本课堂题目的总数。大屏会滚动显示排行榜。</p>
+
+  <div class="card no-print">
+    <div class="row-flex">
+      <label for="classroomSelect">选择课堂</label>
+      <select class="input" id="classroomSelect" style="max-width:280px;"><option value="">读取中…</option></select>
+      <button class="btn" id="refreshBtn">刷新</button>
+      <button class="btn" id="exportBtn">导出赛果 CSV</button>
+      <button class="btn" id="printBtn">打印获奖名单</button>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h2 id="formTitle">新建队伍</h2>
+    <input type="hidden" id="editId">
+    <div class="form-row">
+      <label for="teamName">队名</label>
+      <input class="input" id="teamName" placeholder="例如：闪电队" style="max-width:320px;">
+    </div>
+    <div class="form-row">
+      <label>队员（按住 Ctrl 可多选；不选也可以）</label>
+      <select class="input" id="memberSelect" multiple size="5" style="max-width:420px;"></select>
+      <p class="muted">队员名单来自系统里的学生账号。得分只算这些学生答对的题。</p>
+    </div>
+    <div class="form-row">
+      <label for="remark">备注（选填）</label>
+      <input class="input" id="remark" style="max-width:420px;">
+    </div>
+    <button class="btn btn-primary" id="saveBtn">保存队伍</button>
+    <button class="btn" id="cancelBtn" hidden>取消编辑</button>
+  </div>
+
+  <div id="status" class="notice">请先选择课堂。</div>
+
+  <div class="card">
+    <h2>队伍列表与得分排名</h2>
+    <div class="table-scroll">
+      <table class="table">
+        <thead><tr><th>排名</th><th>队名</th><th>队员</th><th>答对题数</th><th>备注</th><th class="no-print">操作</th></tr></thead>
+        <tbody id="teamRows"><tr><td colspan="6">暂无数据</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin('teacher');
+  var students = [];
+
+  if (user) { fillUser(); loadClassrooms(); }
+
+  document.getElementById('refreshBtn').addEventListener('click', loadTeams);
+  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+  document.getElementById('classroomSelect').addEventListener('change', function () { resetForm(); loadTeams(); });
+  document.getElementById('cancelBtn').addEventListener('click', resetForm);
+  document.getElementById('saveBtn').addEventListener('click', saveTeam);
+  document.getElementById('exportBtn').addEventListener('click', function () {
+    var id = document.getElementById('classroomSelect').value;
+    if (!id) { alert('请先选择课堂'); return; }
+    exportCsv('/api/screen/competition/export?classroomId=' + id, 'competition.csv');
+  });
+
+  function esc(s) { return escapeHtml(s); }
+  function currentClassId() { return document.getElementById('classroomSelect').value; }
+
+  async function loadClassrooms() {
+    var sel = document.getElementById('classroomSelect');
+    var res = await myFetch('/api/classroom/list?teacherId=' + user.userId, 'GET');
+    sel.innerHTML = '';
+    if (res.code !== 200 || !Array.isArray(res.data) || !res.data.length) {
+      sel.innerHTML = '<option value="">没有课堂，先去建课</option>';
+      return;
+    }
+    res.data.forEach(function (c) {
+      var op = document.createElement('option');
+      op.value = c.id; op.textContent = c.name + '（口令 ' + c.code + '）';
+      sel.appendChild(op);
+    });
+    await loadStudents();
+    loadTeams();
+  }
+
+  async function loadStudents() {
+    // 复用 PM 的用户管理接口（老师可访问），只取学生
+    var res = await myFetch('/api/admin/users?role=student', 'GET');
+    students = (res.code === 200 && Array.isArray(res.data)) ? res.data : [];
+    renderMemberOptions([]);
+  }
+
+  function renderMemberOptions(selectedIds) {
+    var sel = document.getElementById('memberSelect');
+    sel.innerHTML = '';
+    if (!students.length) {
+      var op = document.createElement('option');
+      op.textContent = '（没有可挑选的学生，先让学生注册）';
+      op.disabled = true;
+      sel.appendChild(op);
+      return;
+    }
+    students.forEach(function (s) {
+      var op = document.createElement('option');
+      op.value = s.id;
+      op.textContent = (s.realName || s.username) + '（' + s.username + '）';
+      op.selected = (selectedIds || []).indexOf(String(s.id)) >= 0 || (selectedIds || []).indexOf(s.id) >= 0;
+      sel.appendChild(op);
+    });
+  }
+
+  async function loadTeams() {
+    var id = currentClassId();
+    if (!id) return;
+    var status = document.getElementById('status');
+    status.textContent = '正在读取队伍…';
+    var res = await myFetch('/api/screen/teams?classroomId=' + id, 'GET');
+    if (res.code !== 200) { status.textContent = res.msg || '读取失败'; return; }
+    status.textContent = '共 ' + res.data.length + ' 支队伍。得分 = 队员答对题数之和。';
+    var tbody = document.getElementById('teamRows');
+    if (!res.data.length) {
+      tbody.innerHTML = '<tr><td colspan="6">还没有队伍，先在上面建一队</td></tr>';
+      return;
+    }
+    tbody.innerHTML = res.data.map(function (t) {
+      var badge = '<span class="rank-badge' + (t.rank === 1 ? ' rank-1' : '') + '">' + t.rank + '</span>';
+      return '<tr><td>' + badge + '</td><td>' + esc(t.name) + '</td><td>' + esc(t.memberNamesText || '（无队员）') +
+        '</td><td class="score">' + t.score + '</td><td>' + esc(t.remark || '') + '</td>' +
+        '<td class="no-print"><button class="btn" data-edit="' + t.id + '">编辑</button> ' +
+        '<button class="btn" data-del="' + t.id + '">删除</button></td></tr>';
+    }).join('');
+
+    tbody.querySelectorAll('[data-edit]').forEach(function (b) {
+      b.addEventListener('click', function () { startEdit(b.getAttribute('data-edit')); });
+    });
+    tbody.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!confirm('确定删除这支队伍吗？')) return;
+        myFetch('/api/screen/team/' + b.getAttribute('data-del'), 'DELETE').then(function (r) {
+          if (r.code === 200) { loadTeams(); }
+        });
+      });
+    });
+  }
+
+  async function startEdit(id) {
+    var res = await myFetch('/api/screen/teams?classroomId=' + currentClassId(), 'GET');
+    if (res.code !== 200) return;
+    var team = res.data.find(function (t) { return String(t.id) === String(id); });
+    if (!team) return;
+    document.getElementById('editId').value = team.id;
+    document.getElementById('teamName').value = team.name || '';
+    document.getElementById('remark').value = team.remark || '';
+    renderMemberOptions(team.memberIds || []);
+    document.getElementById('formTitle').textContent = '编辑队伍';
+    document.getElementById('cancelBtn').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  function resetForm() {
+    document.getElementById('editId').value = '';
+    document.getElementById('teamName').value = '';
+    document.getElementById('remark').value = '';
+    renderMemberOptions([]);
+    document.getElementById('formTitle').textContent = '新建队伍';
+    document.getElementById('cancelBtn').hidden = true;
+  }
+
+  async function saveTeam() {
+    var classId = currentClassId();
+    if (!classId) { alert('请先选择课堂'); return; }
+    var name = document.getElementById('teamName').value.trim();
+    if (!name) { alert('请填队名'); return; }
+    var sel = document.getElementById('memberSelect');
+    var memberIds = Array.from(sel.selectedOptions).map(function (o) { return Number(o.value); }).filter(Boolean);
+    var editId = document.getElementById('editId').value;
+    var body = {
+      classroomId: Number(classId),
+      name: name,
+      memberIds: memberIds,
+      remark: document.getElementById('remark').value.trim()
+    };
+    var btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    var res = editId
+      ? await myFetch('/api/screen/team/' + editId, 'PUT', body)
+      : await myFetch('/api/screen/team', 'POST', body);
+    btn.disabled = false;
+    if (res.code !== 200) return;
+    resetForm();
+    loadTeams();
+  }
+
+  async function exportCsv(url, filename) {
+    var res = await fetch(url, { headers: { token: getLoginUser().token } });
+    if (!res.ok || !(res.headers.get('Content-Type') || '').startsWith('text/csv')) {
+      var e = await res.json().catch(function () { return {}; });
+      alert(e.msg || '导出失败'); return;
+    }
+    var blob = await res.blob();
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+</script>
+</body>
+</html>

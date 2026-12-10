@@ -54,9 +54,10 @@ public class AnswerController {
             return Result.error("题目不存在");
         }
 
-        // 2. 同一学生不能重复答同一题
+        // 2. 同一学生不能重复答同一题（批次内按批次区分）
         QueryWrapper<Answer> wrapper = new QueryWrapper<>();
         wrapper.eq("exercise_id", exerciseId).eq("student_id", studentId);
+        if (req.getBatchId() != null) wrapper.eq("batch_id", req.getBatchId());
         Long count = answerMapper.selectCount(wrapper);
         if (count != null && count > 0) {
             return Result.error("你已经答过这题了");
@@ -68,6 +69,7 @@ public class AnswerController {
 
         // 4. 存答题记录
         Answer answer = new Answer();
+        answer.setBatchId(req.getBatchId());
         answer.setExerciseId(exerciseId);
         answer.setStudentId(studentId);
         answer.setChooseOption(choose);

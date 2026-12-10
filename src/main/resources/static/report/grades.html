@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>成绩分析与公示</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/report/report-tools.css">
+</head>
+<body>
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links"><a href="/report/">数据导出</a><span class="user" id="userName"></span><a href="javascript:logout()">退出</a></div>
+</div>
+<main class="container">
+  <h1 class="page-title">成绩分析与公示</h1>
+  <p class="print-date"></p>
+  <form id="filters" class="card no-print">
+    <div class="report-grid">
+      <label>课堂<select id="classroom" class="input" required><option value="">请选择课堂</option></select></label>
+      <label>答题批次<select id="batch" class="input"><option value="0">全部题目</option></select></label>
+      <label>学生账号或姓名<input id="keyword" class="input" type="search"></label>
+      <label>排序<select id="sortBy" class="input"><option value="score">总分</option><option value="rate">正确率</option><option value="abnormal">异常标记</option></select></label>
+    </div>
+    <p><button id="load" class="btn btn-primary">查询成绩</button></p>
+  </form>
+  <p id="status" role="status">请选择课堂并查询成绩。</p>
+  <section id="results" class="card" hidden>
+    <h2 id="classTitle">成绩列表</h2>
+    <div class="report-actions no-print">
+      <button id="download" class="btn">下载成绩 CSV</button>
+      <button id="print" class="btn">打印班级成绩单</button>
+    </div>
+    <p id="counts"></p>
+    <div class="report-scroll"><table class="table" id="grades"></table></div>
+    <div id="pages" class="report-actions no-print"></div>
+    <div id="detail" hidden>
+      <h3 id="detailTitle"></h3>
+      <div class="report-scroll"><table class="table" id="attempts"></table></div>
+    </div>
+    <div class="report-grid">
+      <div><h3>学生正确率分布</h3><ul class="report-chart" id="bands"></ul></div>
+      <div><h3>逐题正确率</h3><ul class="report-chart" id="questions"></ul><p id="questionHint"></p></div>
+    </div>
+  </section>
+  <form id="publication" class="card no-print" hidden>
+    <h2>成绩公示</h2>
+    <p id="publicationStatus"></p>
+    <p>发布当前所选批次，学生在公示期内只能看到自己的成绩。</p>
+    <div class="report-grid">
+      <label>起始时间<input class="input" type="datetime-local" step="1" id="startTime" required></label>
+      <label>结束时间<input class="input" type="datetime-local" step="1" id="endTime" required></label>
+    </div>
+    <p>
+      <label><input type="checkbox" id="showScore" checked> 分数</label>
+      <label><input type="checkbox" id="showRank" checked> 排名</label>
+      <label><input type="checkbox" id="showDetail"> 逐题得分</label>
+    </p>
+    <div class="report-actions">
+      <button class="btn btn-primary" id="publish">保存公示</button>
+      <button class="btn" id="withdraw" type="button">撤回公示</button>
+    </div>
+  </form>
+</main>
+<script src="/js/common.js"></script>
+<script src="/report/report-tools.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const user = checkLogin('teacher');
+const headers = ['账号', '姓名', '班级排名', '得分', '正确率', '异常'];
+let resultRows = [];
+let activeClass = '';
+if (user) {
+  fillUser();
+  reportClassrooms(el('classroom'), user);
+}
+
+el('classroom').onchange = () => {
+  el('batch').replaceChildren(new Option('全部题目', '0'));
+  el('results').hidden = el('publication').hidden = true;
+  el('status').textContent = '请查询所选课堂。';
+};
+
+el('filters').onsubmit = async event => {
+  event.preventDefault();
+  const classroomId = el('classroom').value;
+  const batchId = el('batch').value;
+  const query = new URLSearchParams({classroomId, batchId, keyword: el('keyword').value, sortBy: el('sortBy').value});
+  el('load').disabled = el('classroom').disabled = el('batch').disabled = true;
+  el('status').textContent = '正在查询成绩…';
+  el('results').hidden = el('publication').hidden = true;
+  try {
+    const result = await myFetch('/api/grade/analysis?' + query);
+    if (result.code !== 200) {
+      el('status').textContent = result.msg;
+      return;
+    }
+    activeClass = classroomId;
+    const data = result.data;
+    el('batch').replaceChildren(new Option('全部题目', '0'));
+    for (const batch of data.batches) el('batch').add(new Option('批次 ' + batch.id + ' · ' + batch.startTime, batch.id));
+    el('batch').value = batchId;
+    showGrades(data);
+    showPublication(data.publication);
+  } finally {
+    el('load').disabled = el('classroom').disabled = el('batch').disabled = false;
+  }
+};
+
+function showGrades(data) {
+  el('status').textContent = data.grades.length ? '' : '暂无符合条件的成绩。';
+  el('classTitle').textContent = el('classroom').selectedOptions[0].textContent + ' · 成绩单';
+  el('detail').hidden = true;
+  el('counts').textContent = '学生 ' + data.grades.length + ' 人，重复提交标记 ' + data.grades.filter(row => row.abnormal).length + ' 人。';
+  resultRows = data.grades.map(row => [row.account, row.name, row.rank, row.score + '/' + row.maxScore,
+    row.correctRate + '%', row.abnormal ? '重复提交' : '']);
+  reportTable(el('grades'), [...headers, '详情'], data.grades.map((row, index) => {
+    const button = document.createElement('button');
+    button.className = 'btn';
+    button.textContent = '逐题得分';
+    button.onclick = () => {
+      el('detailTitle').textContent = row.name + ' · 逐题得分';
+      reportTable(el('attempts'), ['题目', '选择', '得分', '异常'], row.details.map(item =>
+        [item.title, item.choice, item.score + '/' + item.maxScore, item.duplicate ? '重复提交' : '']));
+      el('detail').hidden = false;
+    };
+    return [...resultRows[index], button];
+  }));
+  reportPagination(el('grades'), el('pages'));
+  reportChart(el('bands'), Object.entries(data.bands).map(([name, count]) => [name, count, ' 人']), data.grades.length);
+  reportChart(el('questions'), data.questions.map(row => [row.title + '（' + row.answerCount + ' 人）', row.correctRate, '%']), 100);
+  el('questionHint').textContent = data.questions.length ? '' : '暂无逐题数据。';
+  el('download').disabled = !resultRows.length;
+  el('results').hidden = false;
+}
+
+function showPublication(value) {
+  el('publicationStatus').textContent = value.classroomId
+    ? '已配置公示 · ' + (value.batchId ? '批次 ' + value.batchId : '全部题目') + ' · ' + value.startTime + ' 至 ' + value.endTime
+    : '当前课堂暂无公示。';
+  el('startTime').value = (value.startTime || '').replace(' ', 'T');
+  el('endTime').value = (value.endTime || '').replace(' ', 'T');
+  el('showScore').checked = value.showScore ?? true;
+  el('showRank').checked = value.showRank ?? true;
+  el('showDetail').checked = value.showDetail ?? false;
+  el('withdraw').disabled = !value.classroomId;
+  el('publication').hidden = false;
+}
+
+el('publication').onsubmit = async event => {
+  event.preventDefault();
+  if (!confirm('保存本课堂的公示范围和时间？')) return;
+  const payload = {classroomId: Number(activeClass), batchId: Number(el('batch').value),
+    startTime: el('startTime').value, endTime: el('endTime').value,
+    showScore: el('showScore').checked, showRank: el('showRank').checked, showDetail: el('showDetail').checked};
+  await changePublication('/api/grade/publication', 'PUT', payload);
+};
+
+el('withdraw').onclick = async () => {
+  if (!confirm('撤回后，学生将立即看不到本课堂的公示成绩。确定撤回？')) return;
+  await changePublication('/api/grade/publication?classroomId=' + activeClass, 'DELETE');
+};
+
+async function changePublication(url, method, payload) {
+  const wasPublished = !el('withdraw').disabled;
+  el('publish').disabled = el('withdraw').disabled = el('classroom').disabled = el('batch').disabled = el('load').disabled = true;
+  let published = wasPublished;
+  try {
+    const result = await myFetch(url, method, payload);
+    if (result.code === 200) {
+      published = method === 'PUT';
+      showPublication(payload || {});
+    } else {
+      el('publicationStatus').textContent = result.msg;
+    }
+  } finally {
+    el('publish').disabled = el('classroom').disabled = el('batch').disabled = el('load').disabled = false;
+    el('withdraw').disabled = !published;
+  }
+}
+
+el('download').onclick = () => reportCsv('班级成绩分析', headers, resultRows);
+el('print').onclick = reportPrint;
+</script>
+</body>
+</html>

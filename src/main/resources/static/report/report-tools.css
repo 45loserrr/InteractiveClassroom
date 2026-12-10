@@ -1,0 +1,25 @@
+.report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-scroll { overflow-x: auto; }
+.report-scroll td { overflow-wrap: anywhere; }
+.report-chart { list-style: none; padding: 0; }
+.report-chart li { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(4rem, 2fr) 4rem; gap: 8px; align-items: center; margin: 6px 0; }
+.report-chart progress { width: 100%; accent-color: #1a73e8; }
+.outside-page, .print-date { display: none; }
+@media (max-width: 650px) {
+  .report-grid { grid-template-columns: 1fr; }
+}
+@page {
+  margin: 16mm;
+  @top-left { content: "移动互动课堂"; }
+  @bottom-right { content: "第 " counter(page) " 页"; }
+}
+@media print {
+  .navbar, .no-print, button { display: none !important; }
+  .print-date { display: block; }
+  tr.outside-page { display: table-row; }
+  .container { margin: 0 !important; width: auto !important; max-width: none !important; padding: 0 !important; }
+  .card { box-shadow: none; }
+  .report-scroll { overflow: visible; }
+  tr { break-inside: avoid; }
+}

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>自定义报表</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/report/report-tools.css">
+</head>
+<body>
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links"><a href="/report/">数据导出</a><span class="user" id="userName"></span><a href="javascript:logout()">退出</a></div>
+</div>
+<main class="container">
+  <h1 class="page-title">自定义报表</h1>
+  <p class="print-date"></p>
+  <form id="filters" class="card no-print">
+    <fieldset id="options" style="border:0;padding:0;margin:0">
+      <div class="report-grid">
+        <label>课堂<select id="classroom" class="input" required><option value="">请选择课堂</option></select></label>
+        <label>报表类型<select id="type" class="input"></select></label>
+        <label>关键词<input id="keyword" type="search" class="input"></label>
+        <label>排序字段<select id="sortBy" class="input"></select></label>
+        <label>开始时间<input id="start" type="datetime-local" step="1" class="input"></label>
+        <label>结束时间<input id="end" type="datetime-local" step="1" class="input"></label>
+      </div>
+      <p id="scope"></p>
+      <fieldset>
+        <legend>显示字段</legend>
+        <div class="report-actions" id="fields"></div>
+      </fieldset>
+      <p><label><input type="checkbox" id="descending"> 降序</label></p>
+      <button class="btn btn-primary">查询报表</button>
+    </fieldset>
+  </form>
+  <p id="status" role="status">请选择课堂和报表类型。</p>
+  <section class="card" id="result" hidden>
+    <h2 id="resultTitle">查询结果</h2>
+    <p id="resultScope"></p>
+    <div class="report-actions no-print">
+      <button class="btn" id="export">下载 CSV</button>
+      <button class="btn" id="print">打印报表</button>
+    </div>
+    <div class="report-scroll"><table class="table" id="table"></table></div>
+    <div class="report-actions no-print" id="pages"></div>
+    <details class="no-print">
+      <summary>报表详情与访问统计</summary>
+      <p id="detail"></p>
+      <div class="report-grid">
+        <div><h3>各类报表访问次数</h3><ul class="report-chart" id="accessCounts"></ul></div>
+        <div><h3>各类报表平均查询耗时</h3><ul class="report-chart" id="accessTimes"></ul></div>
+      </div>
+    </details>
+  </section>
+</main>
+<script src="/js/common.js"></script>
+<script src="/report/report-tools.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const user = checkLogin('teacher');
+const types = {
+  checkin: ['签到报表', ['account', 'realName', 'checkinTime'], '关键词匹配账号或姓名，时间按签到时间筛选。'],
+  answer: ['答题报表', ['account', 'realName', 'exerciseTitle', 'chooseOption', 'correct'],
+    '关键词匹配学生或题干，时间按该学生在本课堂的首次签到筛选。'],
+  grade: ['成绩报表', ['account', 'realName', 'answerCount', 'score', 'correctRate'],
+    '每题 1 分，重复作答取最后一次。时间按首次签到筛选。'],
+  classroom: ['课堂台账', ['classroomName', 'classroomCode', 'memberCount', 'checkinCount', 'exerciseCount', 'answerCount'],
+    '关键词匹配课堂名称或口令，时间按课堂最近一次签到筛选。']
+};
+const labels = {account: '账号', realName: '姓名', checkinTime: '签到时间', exerciseTitle: '题目',
+  chooseOption: '选择', correct: '是否正确', answerCount: '答题数', score: '得分', correctRate: '正确率',
+  classroomName: '课堂', classroomCode: '口令', memberCount: '名单人数', checkinCount: '签到人数', exerciseCount: '题目数'};
+let resultHeaders = [];
+let resultRows = [];
+
+if (user) {
+  fillUser();
+  reportClassrooms(el('classroom'), user);
+}
+for (const [key, type] of Object.entries(types)) el('type').add(new Option(type[0], key));
+el('type').onchange = showFields;
+showFields();
+
+function showFields() {
+  const [, fields, scope] = types[el('type').value];
+  el('fields').replaceChildren();
+  el('sortBy').replaceChildren();
+  el('scope').textContent = scope;
+  for (const field of fields) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = field;
+    input.checked = true;
+    label.append(input, ' ' + labels[field]);
+    el('fields').appendChild(label);
+    el('sortBy').add(new Option(labels[field], field));
+  }
+}
+
+el('filters').oninput = () => {
+  el('result').hidden = true;
+  el('status').textContent = '请查询当前条件。';
+};
+
+function apiTime(value) {
+  if (!value) return '';
+  return (value.length === 16 ? value + ':00' : value).replace('T', ' ');
+}
+
+el('filters').onsubmit = async event => {
+  event.preventDefault();
+  const fields = Array.from(el('fields').querySelectorAll('input:checked'), input => input.value);
+  if (!fields.length) {
+    el('status').textContent = '请至少选择一个字段。';
+    return;
+  }
+  const type = el('type').value;
+  const keyword = el('keyword').value.trim();
+  const start = apiTime(el('start').value);
+  const end = apiTime(el('end').value);
+  const params = new URLSearchParams({type, fields: fields.join(','), classroomId: el('classroom').value,
+    keyword, start, end, sortBy: el('sortBy').value, descending: el('descending').checked});
+  el('options').disabled = true;
+  el('result').hidden = true;
+  el('status').textContent = '正在查询…';
+  try {
+    const result = await myFetch('/api/report/custom?' + params);
+    if (result.code !== 200) {
+      el('status').textContent = result.msg;
+      return;
+    }
+    showReport(result.data, type, [keyword && '关键词 ' + keyword, start && '开始 ' + start,
+      end && '结束 ' + end].filter(Boolean).join(' · '));
+  } finally {
+    el('options').disabled = false;
+  }
+};
+
+function showReport(data, type, filter) {
+  resultHeaders = data.fields.map(field => labels[field]);
+  resultRows = data.rows.map(row => data.fields.map(field =>
+    field === 'correctRate' && row[field] != null ? row[field] + '%' : row[field]));
+  el('resultTitle').textContent = el('classroom').selectedOptions[0].textContent + ' · ' + types[type][0];
+  el('resultScope').textContent = (filter || '全部记录') + ' · 共 ' + resultRows.length + ' 条';
+  el('status').textContent = resultRows.length ? '' : '暂无符合条件的记录。';
+  el('detail').textContent = types[type][2] + ' 字段：' + resultHeaders.join('、') + '。本次查询耗时 ' + data.elapsedMs + ' ms。';
+  reportTable(el('table'), resultHeaders, resultRows);
+  reportPagination(el('table'), el('pages'));
+  reportChart(el('accessCounts'), data.usage.map(row => [types[row.type][0], row.accessCount, ' 次']),
+    Math.max(0, ...data.usage.map(row => row.accessCount)));
+  reportChart(el('accessTimes'), data.usage.map(row => [types[row.type][0], row.averageMs, ' ms']),
+    Math.max(0, ...data.usage.map(row => row.averageMs)));
+  el('export').disabled = !resultRows.length;
+  el('print').disabled = !resultRows.length;
+  el('result').hidden = false;
+}
+
+el('export').onclick = () => reportCsv(types[el('type').value][0], resultHeaders, resultRows);
+el('print').onclick = reportPrint;
+</script>
+</body>
+</html>

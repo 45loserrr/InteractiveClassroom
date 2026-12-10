@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课堂心情反馈 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <style>
+    .emoji-line { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+    .emoji-line label { display: inline-flex; align-items: center; gap: 4px; font-weight: normal; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+    .bar-row .name { width: 60px; flex: none; }
+    .bar-row .track { flex: 1; height: 18px; background: #eef1f5; border-radius: 4px; }
+    .bar-row .fill { height: 100%; border-radius: 4px; }
+    .bar-row .val { width: 130px; flex: none; text-align: right; color: #555; }
+    .table-scroll { overflow-x: auto; }
+    .wall { display: flex; flex-wrap: wrap; gap: 10px; }
+    .wall-item { border: 1px solid #ddd; border-radius: 6px; padding: 8px 12px; background: #fafafa; max-width: 260px; }
+    .wall-item .t { color: #888; font-size: 12px; }
+    @media print {
+      .navbar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .container { margin: 0; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/publish.html">发题</a>
+    <a href="/teacher/dashboard.html">教学总览</a>
+    <a href="/teacher/competition.html">竞赛组队</a>
+    <a href="/teacher/mood.html" class="active">心情反馈</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1>课堂心情反馈</h1>
+  <p class="page-desc">老师发起一次限时采集（默认 60 秒），学生匿名点表情；结果不进成绩，只用于调整课堂节奏。</p>
+
+  <div class="card no-print">
+    <div class="row-flex" style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <label for="classroomSelect">选择课堂</label>
+      <select class="input" id="classroomSelect" style="max-width:280px;"><option value="">读取中…</option></select>
+      <button class="btn" id="refreshBtn">刷新</button>
+      <button class="btn" id="exportBtn">导出匿名明细 CSV</button>
+      <button class="btn" id="printBtn">打印氛围记录卡</button>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <h2 id="formTitle">发起心情采集</h2>
+    <input type="hidden" id="editId">
+    <div class="form-row">
+      <label for="question">采集问题</label>
+      <input class="input" id="question" value="你现在的心情怎么样？" style="max-width:420px;">
+    </div>
+    <div class="form-row">
+      <label>可选表情</label>
+      <div class="emoji-line">
+        <label><input type="checkbox" class="emoji" value="happy" checked> 😊 开心</label>
+        <label><input type="checkbox" class="emoji" value="calm" checked> 😌 平静</label>
+        <label><input type="checkbox" class="emoji" value="confused" checked> 🤔 困惑</label>
+        <label><input type="checkbox" class="emoji" value="tired" checked> 😪 疲惫</label>
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="duration">限时（秒，10~3600）</label>
+      <input class="input" id="duration" type="number" min="10" max="3600" value="60" style="max-width:160px;">
+    </div>
+    <button class="btn btn-primary" id="startBtn">发起采集</button>
+    <button class="btn" id="cancelBtn" hidden>取消编辑</button>
+  </div>
+
+  <div id="status" class="notice">请先选择课堂。</div>
+
+  <div class="card">
+    <h2>采集批次与情绪分布</h2>
+    <div class="table-scroll">
+      <table class="table">
+        <thead><tr><th>开始时间</th><th>问题</th><th>开心</th><th>平静</th><th>困惑</th><th>疲惫</th><th>总数</th><th>状态</th><th class="no-print">操作</th></tr></thead>
+        <tbody id="batchRows"><tr><td colspan="9">暂无采集记录</td></tr></tbody>
+      </table>
+    </div>
+    <div id="detail" hidden>
+      <h3 id="detailTitle">表情分布与时间点详情</h3>
+      <div id="detailBars"></div>
+      <h3>表情墙（匿名理由）</h3>
+      <div class="wall" id="detailWall"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin('teacher');
+  if (user) { fillUser(); loadClassrooms(); }
+
+  var batchCache = {};   // id -> 批次数据，编辑时用
+  var LABEL = { happy: '😊 开心', calm: '😌 平静', confused: '🤔 困惑', tired: '😪 疲惫' };
+  var COLOR = { happy: '#4caf50', calm: '#1a73e8', confused: '#ff9800', tired: '#e91e63' };
+
+  document.getElementById('refreshBtn').addEventListener('click', loadBatches);
+  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+  document.getElementById('classroomSelect').addEventListener('change', function () { resetForm(); loadBatches(); });
+  document.getElementById('startBtn').addEventListener('click', startBatch);
+  document.getElementById('cancelBtn').addEventListener('click', resetForm);
+  document.getElementById('exportBtn').addEventListener('click', function () {
+    var id = document.getElementById('classroomSelect').value;
+    if (!id) { alert('请先选择课堂'); return; }
+    exportCsv('/api/mood/export?classroomId=' + id, 'mood.csv');
+  });
+
+  function esc(s) { return escapeHtml(s); }
+  function classId() { return document.getElementById('classroomSelect').value; }
+
+  async function loadClassrooms() {
+    var sel = document.getElementById('classroomSelect');
+    var res = await myFetch('/api/classroom/list?teacherId=' + user.userId, 'GET');
+    sel.innerHTML = '';
+    if (res.code !== 200 || !Array.isArray(res.data) || !res.data.length) {
+      sel.innerHTML = '<option value="">没有课堂，先去建课</option>';
+      return;
+    }
+    res.data.forEach(function (c) {
+      var op = document.createElement('option');
+      op.value = c.id; op.textContent = c.name + '（口令 ' + c.code + '）';
+      sel.appendChild(op);
+    });
+    loadBatches();
+  }
+
+  async function loadBatches() {
+    var id = classId();
+    if (!id) return;
+    var status = document.getElementById('status');
+    status.textContent = '正在读取…';
+    var res = await myFetch('/api/mood/batches?classroomId=' + id, 'GET');
+    if (res.code !== 200) { status.textContent = res.msg || '读取失败'; return; }
+    status.textContent = '共 ' + res.data.length + ' 次采集。评估结果请以匿名明细为准。';
+    batchCache = {};
+    res.data.forEach(function (b) { batchCache[b.id] = b; });
+    var tbody = document.getElementById('batchRows');
+    if (!res.data.length) {
+      tbody.innerHTML = '<tr><td colspan="9">还没有心情采集，先在上面发起一次</td></tr>';
+      return;
+    }
+    tbody.innerHTML = res.data.map(function (b) {
+      var c = b.counts || {};
+      var state = Number(b.status) === 1 ? '进行中' : '已结束';
+      return '<tr><td>' + esc(b.startTime) + '</td><td>' + esc(b.question) + '</td>' +
+        '<td>' + (c.happy || 0) + '</td><td>' + (c.calm || 0) + '</td><td>' + (c.confused || 0) +
+        '</td><td>' + (c.tired || 0) + '</td><td>' + b.total + '</td><td>' + state + '</td>' +
+        '<td class="no-print"><button class="btn" data-detail="' + b.id + '">查看表情墙</button> ' +
+        '<button class="btn" data-edit="' + b.id + '">改</button> ' +
+        '<button class="btn" data-del="' + b.id + '">删</button></td></tr>';
+    }).join('');
+
+    tbody.querySelectorAll('[data-detail]').forEach(function (btn) {
+      btn.onclick = function () { loadDetail(btn.getAttribute('data-detail')); };
+    });
+    tbody.querySelectorAll('[data-edit]').forEach(function (btn) {
+      btn.onclick = function () { startEdit(btn.getAttribute('data-edit')); };
+    });
+    tbody.querySelectorAll('[data-del]').forEach(function (btn) {
+      btn.onclick = function () {
+        if (!confirm('确定删除这次采集及其全部匿名记录吗？')) return;
+        myFetch('/api/mood/batch/' + btn.getAttribute('data-del'), 'DELETE').then(function (r) {
+          if (r.code === 200) loadBatches();
+        });
+      };
+    });
+  }
+
+  function checkedEmojis() {
+    return Array.from(document.querySelectorAll('.emoji:checked')).map(function (e) { return e.value; });
+  }
+
+  async function startBatch() {
+    var id = classId();
+    if (!id) { alert('请先选择课堂'); return; }
+    var types = checkedEmojis();
+    if (!types.length) { alert('至少选一种表情'); return; }
+    var editId = document.getElementById('editId').value;
+    var question = document.getElementById('question').value.trim();
+    var seconds = Number(document.getElementById('duration').value) || 60;
+    var body = editId
+      ? { question: question, emojis: types, addSec: seconds }   // 修改：延长时间
+      : { classroomId: Number(id), question: question, emojis: types, durationSec: seconds };
+    var btn = document.getElementById('startBtn');
+    btn.disabled = true;
+    var res = editId
+      ? await myFetch('/api/mood/batch/' + editId, 'PUT', body)
+      : await myFetch('/api/mood/batch', 'POST', body);
+    btn.disabled = false;
+    if (res.code !== 200) return;
+    resetForm();
+    loadBatches();
+  }
+
+  function startEdit(batchId) {
+    var b = batchCache[batchId];
+    if (!b) return;
+    document.getElementById('editId').value = batchId;
+    document.getElementById('question').value = b.question || '';
+    var allowed = b.emojis || [];
+    document.querySelectorAll('.emoji').forEach(function (e) {
+      e.checked = allowed.indexOf(e.value) >= 0;
+    });
+    document.getElementById('duration').value = 60;
+    document.getElementById('formTitle').textContent = '修改采集（保存后延长所选秒数）';
+    document.getElementById('startBtn').textContent = '保存修改';
+    document.getElementById('cancelBtn').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  function resetForm() {
+    document.getElementById('editId').value = '';
+    document.getElementById('question').value = '你现在的心情怎么样？';
+    document.querySelectorAll('.emoji').forEach(function (e) { e.checked = true; });
+    document.getElementById('duration').value = 60;
+    document.getElementById('formTitle').textContent = '发起心情采集';
+    document.getElementById('startBtn').textContent = '发起采集';
+    document.getElementById('cancelBtn').hidden = true;
+  }
+
+  async function loadDetail(batchId) {
+    var res = await myFetch('/api/mood/detail?batchId=' + batchId, 'GET');
+    if (res.code !== 200) return;
+    var d = res.data;
+    var box = document.getElementById('detail');
+    box.hidden = false;
+    document.getElementById('detailTitle').textContent = '表情分布 · ' + (d.question || '');
+
+    var counts = {};
+    d.rows.forEach(function (r) { counts[r.moodType] = (counts[r.moodType] || 0) + 1; });
+    var keys = ['happy', 'calm', 'confused', 'tired'];
+    var max = Math.max.apply(null, keys.map(function (k) { return counts[k] || 0; }));
+    document.getElementById('detailBars').innerHTML = keys.map(function (k) {
+      var n = counts[k] || 0;
+      var w = max > 0 ? Math.round(n / max * 100) : 0;
+      return '<div class="bar-row"><span class="name">' + esc(LABEL[k]) + '</span>' +
+        '<span class="track"><span class="fill" style="width:' + w + '%;background:' + COLOR[k] + '"></span></span>' +
+        '<span class="val">' + n + ' 条</span></div>';
+    }).join('');
+
+    document.getElementById('detailWall').innerHTML = d.rows.length
+      ? d.rows.map(function (r) {
+          return '<div class="wall-item"><div>' + esc(LABEL[r.moodType] || r.moodLabel) + '</div>' +
+                 (r.reason ? '<div>' + esc(r.reason) + '</div>' : '') +
+                 '<div class="t">' + esc(r.time) + ' · 匿名</div></div>';
+        }).join('')
+      : '<p class="muted">还没有提交</p>';
+  }
+
+  async function exportCsv(url, filename) {
+    var res = await fetch(url, { headers: { token: getLoginUser().token } });
+    if (!res.ok || !(res.headers.get('Content-Type') || '').startsWith('text/csv')) {
+      var e = await res.json().catch(function () { return {}; });
+      alert(e.msg || '导出失败'); return;
+    }
+    var blob = await res.blob();
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+</script>
+</body>
+</html>

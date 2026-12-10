@@ -6,7 +6,7 @@
   <title>建课 - 移动互动课堂</title>
   <link rel="stylesheet" href="/css/common.css">
   <style>
-    /* 只作用于本页面，不改 PM 的 common.css */
+    /* 只作用于本页，不改公共 common.css */
     .code-box {
       margin: 6px 0 14px;
       padding: 18px 12px;
@@ -17,36 +17,65 @@
     }
     .code-text {
       font-family: Consolas, "Courier New", monospace;
-      font-size: 44px;
+      font-size: 40px;
       font-weight: bold;
-      letter-spacing: 10px;
+      letter-spacing: 8px;
       color: #1a4f9c;
       user-select: all;
     }
-    .btn-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
     .code-cell {
       font-family: Consolas, "Courier New", monospace;
-      font-size: 16px;
+      font-size: 15px;
       letter-spacing: 2px;
       color: #1a4f9c;
     }
-    .empty-tip {
-      color: #888;
-      font-size: 13px;
-      margin: 10px 0 0;
+    .empty-tip { color: #888; font-size: 13px; margin: 10px 0 0; }
+    .btn-danger { background: #fff0f0; border-color: #e5b4b4; color: #a33; }
+    .btn-danger:hover { background: #ffe3e3; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .link-btn {
+      background: none; border: none; padding: 0 6px 0 0;
+      color: #1a73e8; cursor: pointer; font-size: 13px; font-family: inherit;
     }
-    /* 删除是危险操作，按钮单独用红色，和普通按钮区分开 */
-    .btn-danger {
-      background: #fff0f0;
-      border-color: #e5b4b4;
-      color: #a33;
+    .link-btn.danger { color: #a33; }
+    .link-btn:disabled { color: #aaa; cursor: not-allowed; }
+    .filter-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .filter-row .form-row { margin-bottom: 0; min-width: 150px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .state-on { color: #256d36; font-weight: bold; }
+    .state-off { color: #999; }
+    .badge {
+      display: inline-block; padding: 1px 8px; border-radius: 10px;
+      font-size: 12px; background: #eefaf1; color: #256d36;
     }
-    .btn-danger:hover {
-      background: #ffe3e3;
+    .badge.gray { background: #f1f1f1; color: #777; }
+    .pager { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45);
+      display: none; align-items: center; justify-content: center; z-index: 200;
+    }
+    .overlay.show { display: flex; }
+    .modal {
+      background: #fff; border-radius: 8px; padding: 18px 22px;
+      width: 640px; max-width: 92vw; max-height: 86vh; overflow: auto;
+    }
+    .modal h3 { margin: 0 0 12px; font-size: 17px; }
+    .bar-line { margin-bottom: 10px; }
+    .bar-line .bar-label { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 3px; }
+    .bar-track { height: 10px; background: #eee; border-radius: 5px; overflow: hidden; }
+    .bar-fill { height: 100%; background: #1a73e8; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .stat-cell { background: #f6f9ff; border: 1px solid #dbe8fb; border-radius: 6px; padding: 10px 12px; }
+    .stat-cell .num { font-size: 22px; font-weight: bold; color: #1a4f9c; }
+    .stat-cell .lbl { font-size: 12px; color: #666; }
+    #printArea { display: none; }
+    @media print {
+      .navbar, .container, .overlay { display: none !important; }
+      #printArea { display: block !important; padding: 10mm; }
+      #printArea h2 { font-size: 20px; margin: 0 0 12px; }
+      #printArea table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      #printArea table th, #printArea table td { border: 1px solid #666; padding: 6px 8px; }
     }
   </style>
 </head>
@@ -57,6 +86,7 @@
   <div class="links">
     <a href="/teacher/" class="active">建课</a>
     <a href="/teacher/publish.html">发题</a>
+    <a href="/teacher/homework.html">作业</a>
     <a href="/screen/" target="_blank">大屏</a>
     <a href="/report/">数据导出</a>
     <a href="/profile.html">个人中心</a>
@@ -66,16 +96,40 @@
 </div>
 
 <div class="container">
-  <h1 class="page-title">建课</h1>
+  <h1 class="page-title">课堂开设与课堂列表</h1>
+  <p class="page-desc">建课自动生成 6 位口令；列表支持按名称/口令/学期/状态查询，可导出课堂台账、打印信息卡与点名册。</p>
 
+  <!-- ===================== 新建课堂 ===================== -->
   <div class="card">
     <h2>新建课堂</h2>
-    <div class="form-row">
-      <label for="name">课程名称</label>
-      <input class="input" id="name" type="text" maxlength="100" placeholder="例如：软件工程">
+    <div class="two-col">
+      <div class="form-row">
+        <label for="name">课程名称</label>
+        <input class="input" id="name" type="text" maxlength="100" placeholder="例如：软件工程">
+      </div>
+      <div class="form-row">
+        <label for="term">学期</label>
+        <input class="input" id="term" type="text" maxlength="50" placeholder="例如：2026秋">
+      </div>
+      <div class="form-row">
+        <label for="startDate">开课日期</label>
+        <input class="input" id="startDate" type="date">
+      </div>
+      <div class="form-row">
+        <label for="endDate">预计结课日期</label>
+        <input class="input" id="endDate" type="date">
+      </div>
     </div>
-    <div class="btn-row" style="margin-top: 12px;">
+    <div class="form-row">
+      <label>入课方式</label>
+      <div class="radio-line">
+        <label><input type="radio" name="joinMode" value="code" checked> 口令入课（默认）</label>
+        <label><input type="radio" name="joinMode" value="free"> 自由加入</label>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top: 4px;">
       <button class="btn btn-primary" id="createBtn" onclick="createClassroom()">生成课堂口令</button>
+      <span class="muted">课程名必填，其余可以先不填，建好以后再改</span>
     </div>
   </div>
 
@@ -84,261 +138,690 @@
     <p class="muted" id="resultName">课程名称</p>
     <div class="code-box">
       <div class="code-text" id="codeText">------</div>
-      <div class="muted">把这个口令投给学生，或让学生直接输到学生端</div>
+      <div class="muted">把这个口令投给学生，学生端输入即可入课</div>
     </div>
     <div class="btn-row">
       <button class="btn" onclick="copyCode()">复制口令</button>
-      <button class="btn btn-primary" onclick="goPublish()">去发题</button>
-      <a class="btn" id="resultScreenLink" href="/screen/" target="_blank">打开大屏</a>
+      <button class="btn" onclick="printCard(lastCreated)">打印信息卡</button>
+      <button class="btn" onclick="gotoPublish()">去发题</button>
     </div>
-    <div class="notice notice-ok" id="copyTip" style="display: none; margin-top: 12px;">口令已复制到剪贴板</div>
   </div>
 
+  <!-- ===================== 修改课堂 ===================== -->
+  <div class="card" id="editCard" style="display: none;">
+    <h2>修改课堂信息</h2>
+    <input type="hidden" id="editId">
+    <div class="two-col">
+      <div class="form-row">
+        <label for="editName">课程名称</label>
+        <input class="input" id="editName" type="text" maxlength="100">
+      </div>
+      <div class="form-row">
+        <label for="editTerm">学期</label>
+        <input class="input" id="editTerm" type="text" maxlength="50">
+      </div>
+      <div class="form-row">
+        <label for="editStart">开课日期</label>
+        <input class="input" id="editStart" type="date">
+      </div>
+      <div class="form-row">
+        <label for="editEnd">结课日期</label>
+        <input class="input" id="editEnd" type="date">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>入课方式</label>
+      <div class="radio-line">
+        <label><input type="radio" name="editJoinMode" value="code"> 口令入课</label>
+        <label><input type="radio" name="editJoinMode" value="free"> 自由加入</label>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveEdit()">保存修改</button>
+      <button class="btn" onclick="cancelEdit()">取消</button>
+      <span class="muted" id="editTip"></span>
+    </div>
+  </div>
+
+  <!-- ===================== 课堂列表 ===================== -->
   <div class="card">
-    <h2>我建的课堂</h2>
+    <h2>课堂列表 <span class="muted" id="listCount"></span></h2>
+    <div class="filter-row" style="margin-bottom: 14px;">
+      <div class="form-row" style="flex: 1; min-width: 220px;">
+        <label for="keyword">课程名称 / 课堂口令</label>
+        <input class="input" id="keyword" type="text" placeholder="输入名称或口令，支持模糊查" onkeydown="if(event.key==='Enter'){loadList()}">
+      </div>
+      <div class="form-row">
+        <label for="statusFilter">状态</label>
+        <select class="input" id="statusFilter">
+          <option value="">全部</option>
+          <option value="1">进行中</option>
+          <option value="0">已结课</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="termFilter">学期</label>
+        <input class="input" id="termFilter" type="text" placeholder="例如 2026">
+      </div>
+      <div class="form-row">
+        <label for="sortBy">排序</label>
+        <select class="input" id="sortBy" onchange="loadList()">
+          <option value="id">按编号</option>
+          <option value="name">按名称</option>
+          <option value="startDate">按开课日期</option>
+          <option value="endDate">按结课日期</option>
+          <option value="memberCount">按成员数</option>
+          <option value="status">按状态</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="sortOrder">方向</label>
+        <select class="input" id="sortOrder" onchange="loadList()">
+          <option value="desc">倒序</option>
+          <option value="asc">正序</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" onclick="loadList()">查询</button>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-bottom: 12px;">
+      <button class="btn" onclick="resetFilter()">重置条件</button>
+      <button class="btn" onclick="exportLedger()">导出课堂台账（CSV）</button>
+      <button class="btn" onclick="printAllLedger()">打印课堂清单</button>
+      <button class="btn" onclick="showLectureStats()">全部课堂统计</button>
+    </div>
+
     <table class="table">
       <thead>
       <tr>
-        <th style="width: 60px;">#</th>
+        <th>编号</th>
         <th>课程名称</th>
-        <th style="width: 160px;">课堂口令</th>
-        <th style="width: 330px;">操作</th>
+        <th>口令</th>
+        <th>学期</th>
+        <th>起止日期</th>
+        <th>状态</th>
+        <th>成员</th>
+        <th>题目</th>
+        <th>互动</th>
+        <th>均分</th>
+        <th style="min-width: 210px;">操作</th>
       </tr>
       </thead>
-      <tbody id="listBody"></tbody>
+      <tbody id="listBody">
+      <tr><td colspan="11" class="muted">正在加载…</td></tr>
+      </tbody>
     </table>
-    <p class="empty-tip" id="emptyTip" style="display: none;">还没有建过课，先在上面建一个吧。</p>
+
+    <div class="pager">
+      <button class="btn btn-sm" id="prevBtn" onclick="changePage(-1)">上一页</button>
+      <span class="muted" id="pageInfo">1 / 1</span>
+      <button class="btn btn-sm" id="nextBtn" onclick="changePage(1)">下一页</button>
+      <span class="muted">每页 10 条，前端分页</span>
+    </div>
+  </div>
+
+  <!-- ===================== 统计面板（当前课堂） ===================== -->
+  <div class="card" id="statsCard" style="display: none;">
+    <h2>课堂统计 <span class="muted" id="statsTitle"></span></h2>
+    <div class="stat-grid" id="statsGrid"></div>
+    <div style="margin-top: 14px;" id="statsBars"></div>
   </div>
 </div>
+
+<!-- 点名册 / 详情弹层 -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modalTitle">点名册</h3>
+    <div id="modalBody"></div>
+    <div class="btn-row" style="margin-top: 14px;">
+      <button class="btn btn-primary" onclick="printRoster()" id="rosterPrintBtn" style="display:none;">打印点名册</button>
+      <button class="btn" onclick="closeModal()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 打印专用区域 -->
+<div id="printArea"></div>
 
 <script src="/js/common.js"></script>
 <script>
   var user = checkLogin('teacher');
-  if (!user) {
-    // checkLogin 已经把页面跳走了，这里直接停住
-    throw new Error('未登录或不是老师');
-  }
   fillUser();
 
-  var currentClassroomId = 0;
-  var currentCode = '';
-  var createBtn = document.getElementById('createBtn');
-  var copying = false;
-  // 列表数据留着，删除时按 id 找课程名和口令，避免把名字拼进 onclick 字符串
   var classroomRows = [];
+  var page = 1;
+  var pageSize = 10;
+  var lastCreated = null;
 
-  loadList();
+  // ---------------------------------------------------------------- 新建课堂
 
-  // 建课
-  async function createClassroom() {
-    var nameInput = document.getElementById('name');
-    var name = nameInput.value.trim();
-
+  function createClassroom() {
+    var name = document.getElementById('name').value.trim();
     if (!name) {
       alert('课程名称不能为空');
-      nameInput.focus();
       return;
     }
+    var startDate = document.getElementById('startDate').value;
+    var endDate = document.getElementById('endDate').value;
+    if (startDate && endDate && endDate < startDate) {
+      alert('结课日期不能早于开课日期');
+      return;
+    }
+    var joinMode = document.querySelector('input[name="joinMode"]:checked').value;
 
-    // 防连点：请求没回来之前按钮不可再点
-    createBtn.disabled = true;
-    createBtn.innerText = '生成中…';
+    var btn = document.getElementById('createBtn');
+    btn.disabled = true;
 
-    var res = await myFetch('/api/classroom', 'POST', {
+    myFetch('/api/classroom', 'POST', {
       name: name,
-      teacherId: user.userId
+      term: document.getElementById('term').value.trim(),
+      startDate: startDate,
+      endDate: endDate,
+      joinMode: joinMode
+    }).then(function (res) {
+      btn.disabled = false;
+      if (res.code !== 200) {
+        return;
+      }
+      lastCreated = res.data;
+      document.getElementById('resultCard').style.display = 'block';
+      document.getElementById('resultName').innerText =
+        res.data.name + '（' + (res.data.term || '未填学期') + '）';
+      document.getElementById('codeText').innerText = res.data.code;
+      document.getElementById('name').value = '';
+      document.getElementById('term').value = '';
+      document.getElementById('startDate').value = '';
+      document.getElementById('endDate').value = '';
+      loadList();
     });
-
-    createBtn.disabled = false;
-    createBtn.innerText = '生成课堂口令';
-
-    if (res.code !== 200) {
-      // myFetch 已经 alert 过 msg，这里不再重复弹
-      return;
-    }
-
-    var data = res.data;
-    currentClassroomId = data.id;
-    currentCode = data.code;
-
-    // 记下当前课堂，发题页和大屏页可以直接用
-    localStorage.setItem('classroomId', data.id);
-    localStorage.setItem('classroomCode', data.code);
-
-    document.getElementById('codeText').innerText = data.code;
-    document.getElementById('resultName').innerText = data.name + '（课堂 id：' + data.id + '）';
-    document.getElementById('copyTip').style.display = 'none';
-    document.getElementById('resultCard').style.display = 'block';
-    // 大屏链接带上这节课的 id，避免 /screen/ 只读 localStorage 而停在上节课
-    document.getElementById('resultScreenLink').href = '/screen/?classroomId=' + data.id;
-
-    nameInput.value = '';
-    loadList();
   }
 
-  // 课堂列表
-  async function loadList() {
-    var res = await myFetch('/api/classroom/list?teacherId=' + user.userId, 'GET');
-    if (res.code !== 200) {
+  function copyCode() {
+    var text = document.getElementById('codeText').innerText;
+    if (!text || text === '------') {
       return;
     }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        alert('口令 ' + text + ' 已复制');
+      }, function () {
+        alert('复制失败，请手动选中口令复制：' + text);
+      });
+      return;
+    }
+    // 老浏览器兜底
+    var input = document.createElement('input');
+    input.value = text;
+    document.body.appendChild(input);
+    input.select();
+    try {
+      document.execCommand('copy');
+      alert('口令 ' + text + ' 已复制');
+    } catch (e) {
+      alert('复制失败，请手动复制：' + text);
+    }
+    document.body.removeChild(input);
+  }
 
-    var rows = res.data || [];
-    classroomRows = rows;
+  function gotoPublish() {
+    if (lastCreated) {
+      localStorage.setItem('classroomId', lastCreated.id);
+      localStorage.setItem('classroomCode', lastCreated.code);
+      localStorage.setItem('classroomName', lastCreated.name);
+    }
+    location.href = '/teacher/publish.html' + (lastCreated ? '?classroomId=' + lastCreated.id : '');
+  }
+
+  // ---------------------------------------------------------------- 列表
+
+  function buildQuery() {
+    var params = [];
+    var keyword = document.getElementById('keyword').value.trim();
+    var status = document.getElementById('statusFilter').value;
+    var term = document.getElementById('termFilter').value.trim();
+    if (keyword) { params.push('keyword=' + encodeURIComponent(keyword)); }
+    if (status !== '') { params.push('status=' + encodeURIComponent(status)); }
+    if (term) { params.push('term=' + encodeURIComponent(term)); }
+    params.push('sortBy=' + encodeURIComponent(document.getElementById('sortBy').value));
+    params.push('order=' + encodeURIComponent(document.getElementById('sortOrder').value));
+    return params.join('&');
+  }
+
+  function loadList() {
     var tbody = document.getElementById('listBody');
-    var emptyTip = document.getElementById('emptyTip');
+    tbody.innerHTML = '<tr><td colspan="11" class="muted">正在加载…</td></tr>';
 
-    if (rows.length === 0) {
-      tbody.innerHTML = '';
-      emptyTip.style.display = 'block';
+    myFetch('/api/classroom/list?' + buildQuery(), 'GET').then(function (res) {
+      if (res.code !== 200) {
+        tbody.innerHTML = '<tr><td colspan="11" class="muted">加载失败：' + escapeHtml(res.msg) + '</td></tr>';
+        return;
+      }
+      classroomRows = res.data || [];
+      page = 1;
+      renderList();
+    });
+  }
+
+  function renderList() {
+    var tbody = document.getElementById('listBody');
+    document.getElementById('listCount').innerText = '共 ' + classroomRows.length + ' 节';
+
+    if (classroomRows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="11" class="muted">还没有课堂，先在上面填课程名建一节</td></tr>';
+      updatePager();
       return;
     }
 
-    emptyTip.style.display = 'none';
+    var start = (page - 1) * pageSize;
+    var list = classroomRows.slice(start, start + pageSize);
     var html = '';
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      html += '<tr>' +
-        '<td>' + row.id + '</td>' +
-        '<td>' + escapeHtml(row.name) + '</td>' +
-        '<td><span class="code-cell">' + escapeHtml(row.code) + '</span></td>' +
-        '<td>' +
-        '<button class="btn" onclick="copyRowCode(\'' + escapeHtml(row.code) + '\')">复制</button> ' +
-        '<button class="btn btn-primary" onclick="openPublish(' + row.id + ')">去发题</button> ' +
-        '<a class="btn" href="/screen/?classroomId=' + row.id + '" target="_blank">大屏</a> ' +
-        '<button class="btn btn-danger" onclick="deleteClassroom(' + row.id + ')">删除</button>' +
-        '</td>' +
-        '</tr>';
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      var on = row.status !== 0;
+      var dates = (row.startDate || '—') + ' ~ ' + (row.endDate || '—');
+      html += '<tr>'
+        + '<td>' + row.id + '</td>'
+        + '<td>' + escapeHtml(row.name) + '</td>'
+        + '<td class="code-cell">' + escapeHtml(row.code) + '</td>'
+        + '<td>' + escapeHtml(row.term || '—') + '</td>'
+        + '<td>' + escapeHtml(dates) + '</td>'
+        + '<td><span class="badge' + (on ? '' : ' gray') + '">' + (on ? '进行中' : '已结课') + '</span></td>'
+        + '<td>' + (row.memberCount == null ? 0 : row.memberCount) + '</td>'
+        + '<td>' + (row.exerciseCount == null ? 0 : row.exerciseCount) + '</td>'
+        + '<td>' + ((row.checkinCount || 0) + (row.answerCount || 0)) + '</td>'
+        + '<td>' + (row.avgScore == null ? 0 : row.avgScore) + '</td>'
+        + '<td>'
+        + '<button class="link-btn" onclick="enterClassroom(' + row.id + ')">进入</button>'
+        + '<button class="link-btn" onclick="startEdit(' + row.id + ')">改课</button>'
+        + '<button class="link-btn" onclick="showRoster(' + row.id + ')">点名册</button>'
+        + '<button class="link-btn" onclick="printCardById(' + row.id + ')">信息卡</button>'
+        + '<button class="link-btn" onclick="showStats(' + row.id + ')">统计</button>'
+        + (on
+          ? '<button class="link-btn" onclick="closeClassroom(' + row.id + ')">结课</button>'
+          : '<button class="link-btn" onclick="reopenClassroom(' + row.id + ')">重开</button>')
+        + '<button class="link-btn danger" onclick="deleteClassroom(' + row.id + ')">删除</button>'
+        + '</td>'
+        + '</tr>';
     }
     tbody.innerHTML = html;
+    updatePager();
   }
 
-  // 复制口令：优先用剪贴板 API，不行就退回 textarea + execCommand
-  async function copyText(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch (e) {
-        // 下面还有兜底，忽略即可
-      }
-    }
-    try {
-      var textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.left = '-9999px';
-      document.body.appendChild(textarea);
-      textarea.select();
-      var ok = document.execCommand('copy');
-      document.body.removeChild(textarea);
-      return ok;
-    } catch (e) {
-      return false;
-    }
+  function updatePager() {
+    var total = Math.max(1, Math.ceil(classroomRows.length / pageSize));
+    document.getElementById('pageInfo').innerText = page + ' / ' + total;
+    document.getElementById('prevBtn').disabled = page <= 1;
+    document.getElementById('nextBtn').disabled = page >= total;
   }
 
-  async function copyCode() {
-    if (!currentCode || copying) {
-      return;
-    }
-    copying = true;
-    var ok = await copyText(currentCode);
-    copying = false;
-
-    var tip = document.getElementById('copyTip');
-    tip.style.display = 'block';
-    if (!ok) {
-      tip.className = 'notice notice-error';
-      tip.innerText = '自动复制失败，请手动选中上面的口令复制';
-    } else {
-      tip.className = 'notice notice-ok';
-      tip.innerText = '口令已复制到剪贴板';
-    }
-    setTimeout(function () {
-      tip.style.display = 'none';
-    }, 3000);
+  function changePage(delta) {
+    var total = Math.max(1, Math.ceil(classroomRows.length / pageSize));
+    page = Math.min(total, Math.max(1, page + delta));
+    renderList();
   }
 
-  async function copyRowCode(code) {
-    var ok = await copyText(code);
-    if (!ok) {
-      alert('自动复制失败，请手动选中口令复制：' + code);
-    }
-  }
-
-  function goPublish() {
-    if (!currentClassroomId) {
-      return;
-    }
-    location.href = '/teacher/publish.html?classroomId=' + currentClassroomId;
-  }
-
-  function openPublish(classroomId) {
-    localStorage.setItem('classroomId', classroomId);
-    location.href = '/teacher/publish.html?classroomId=' + classroomId;
-  }
-
-  // 删课：两层确认，第一层把课程名和口令亮出来，防点错行；第二层提醒不可恢复
-  async function deleteClassroom(id) {
-    var row = null;
-    for (var i = 0; i < classroomRows.length; i++) {
-      if (classroomRows[i].id === id) {
-        row = classroomRows[i];
-        break;
-      }
-    }
-    if (!row) {
-      return;
-    }
-
-    var tip = '确定删除「' + row.name + '」吗？\n课堂口令：' + row.code +
-      '\n这堂课的签到、题目、答题记录会一起删掉。';
-    if (!confirm(tip)) {
-      return;
-    }
-    if (!confirm('删除后无法恢复，最后确认：要删除「' + row.name + '」吗？')) {
-      return;
-    }
-
-    var res = await myFetch('/api/classroom/' + id + '?teacherId=' + user.userId, 'DELETE');
-    if (res.code !== 200) {
-      // myFetch 已经弹过错误信息
-      return;
-    }
-
-    // 本地记的正好是这堂课，就一起清掉，免得发题页和大屏还指着已经没了的课
-    if (Number(localStorage.getItem('classroomId') || 0) === id) {
-      localStorage.removeItem('classroomId');
-      localStorage.removeItem('classroomCode');
-      localStorage.removeItem('classroomName');
-    }
-
-    // 成功卡片如果正显示这堂课，也收起来
-    if (currentClassroomId === id) {
-      currentClassroomId = 0;
-      currentCode = '';
-      document.getElementById('resultCard').style.display = 'none';
-    }
-
-    var data = res.data || {};
-    alert('已删除「' + row.name + '」：签到 ' + (data.deletedCheckins || 0) + ' 条、题目 ' +
-      (data.deletedExercises || 0) + ' 道、答题 ' + (data.deletedAnswers || 0) + ' 条。');
+  function resetFilter() {
+    document.getElementById('keyword').value = '';
+    document.getElementById('statusFilter').value = '';
+    document.getElementById('termFilter').value = '';
+    document.getElementById('sortBy').value = 'id';
+    document.getElementById('sortOrder').value = 'desc';
     loadList();
   }
 
-  // 简单转义，防止课程名里带尖括号把页面搞乱
-  function escapeHtml(text) {
-    if (text === null || text === undefined) {
-      return '';
+  function findRow(id) {
+    for (var i = 0; i < classroomRows.length; i++) {
+      if (classroomRows[i].id === id) {
+        return classroomRows[i];
+      }
     }
-    return String(text)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return null;
   }
-</script>
 
+  function enterClassroom(id) {
+    var row = findRow(id);
+    if (!row) { return; }
+    localStorage.setItem('classroomId', row.id);
+    localStorage.setItem('classroomCode', row.code);
+    localStorage.setItem('classroomName', row.name);
+    alert('已切换到课堂「' + row.name + '」，发题、大屏、报告都会用这节课');
+  }
+
+  // ---------------------------------------------------------------- 改课
+
+  function startEdit(id) {
+    var row = findRow(id);
+    if (!row) { return; }
+    document.getElementById('editId').value = row.id;
+    document.getElementById('editName').value = row.name || '';
+    document.getElementById('editTerm').value = row.term || '';
+    document.getElementById('editStart').value = row.startDate || '';
+    document.getElementById('editEnd').value = row.endDate || '';
+    var modes = document.querySelectorAll('input[name="editJoinMode"]');
+    for (var i = 0; i < modes.length; i++) {
+      modes[i].checked = (modes[i].value === (row.joinMode || 'code'));
+    }
+    document.getElementById('editTip').innerText = '正在修改：' + row.name;
+    var card = document.getElementById('editCard');
+    card.style.display = 'block';
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function saveEdit() {
+    var id = document.getElementById('editId').value;
+    var name = document.getElementById('editName').value.trim();
+    if (!name) {
+      alert('课程名称不能为空');
+      return;
+    }
+    var startDate = document.getElementById('editStart').value;
+    var endDate = document.getElementById('editEnd').value;
+    if (startDate && endDate && endDate < startDate) {
+      alert('结课日期不能早于开课日期');
+      return;
+    }
+    var joinMode = document.querySelector('input[name="editJoinMode"]:checked').value;
+
+    myFetch('/api/classroom/' + id, 'PUT', {
+      name: name,
+      term: document.getElementById('editTerm').value.trim(),
+      startDate: startDate,
+      endDate: endDate,
+      joinMode: joinMode
+    }).then(function (res) {
+      if (res.code !== 200) {
+        return;
+      }
+      cancelEdit();
+      loadList();
+    });
+  }
+
+  function cancelEdit() {
+    document.getElementById('editCard').style.display = 'none';
+  }
+
+  // ---------------------------------------------------------------- 结课 / 重开 / 删除
+
+  function closeClassroom(id) {
+    var row = findRow(id);
+    if (!row) { return; }
+    if (!confirm('确认给「' + row.name + '」结课？结课后学生不能签到答题，数据全部保留。')) {
+      return;
+    }
+    myFetch('/api/classroom/' + id + '/close', 'POST', {}).then(function (res) {
+      if (res.code === 200) { loadList(); }
+    });
+  }
+
+  function reopenClassroom(id) {
+    var row = findRow(id);
+    if (!row) { return; }
+    if (!confirm('重新开课「' + row.name + '」？')) {
+      return;
+    }
+    myFetch('/api/classroom/' + id + '/reopen', 'POST', {}).then(function (res) {
+      if (res.code === 200) { loadList(); }
+    });
+  }
+
+  function deleteClassroom(id) {
+    var row = findRow(id);
+    if (!row) { return; }
+    if (!confirm('删除课堂「' + row.name + '」？只有没有成员、没有题目的课堂才能删。')) {
+      return;
+    }
+    myFetch('/api/classroom/' + id, 'DELETE').then(function (res) {
+      if (res.code === 200) { loadList(); }
+    });
+  }
+
+  // ---------------------------------------------------------------- 点名册
+
+  function showRoster(id) {
+    var row = findRow(id);
+    myFetch('/api/classroom/' + id + '/roster', 'GET').then(function (res) {
+      if (res.code !== 200) { return; }
+      var data = res.data;
+      var html = '<p class="muted">课堂：' + escapeHtml(data.classroomName)
+        + '　入课方式：' + (data.joinMode === 'free' ? '自由加入' : '口令入课')
+        + '　共 ' + data.total + ' 人</p>';
+      if (!data.rows || data.rows.length === 0) {
+        html += '<p class="muted">还没有学生加入。把口令 ' + escapeHtml(row ? row.code : '') + ' 发给学生即可。</p>';
+      } else {
+        html += '<table class="table"><thead><tr><th>序号</th><th>学号</th><th>姓名</th><th>账号</th><th>加入时间</th><th>签到次数</th></tr></thead><tbody>';
+        for (var i = 0; i < data.rows.length; i++) {
+          var r = data.rows[i];
+          html += '<tr>'
+            + '<td>' + (i + 1) + '</td>'
+            + '<td>' + escapeHtml(r.studentNo || '—') + '</td>'
+            + '<td>' + escapeHtml(r.realName || '—') + '</td>'
+            + '<td>' + escapeHtml(r.username || '—') + '</td>'
+            + '<td>' + escapeHtml(r.joinTime == null ? '—' : String(r.joinTime).replace('T', ' ')) + '</td>'
+            + '<td>' + (r.checkinCount == null ? 0 : r.checkinCount) + '</td>'
+            + '</tr>';
+        }
+        html += '</tbody></table>';
+      }
+      document.getElementById('modalTitle').innerText = '点名册 - ' + (row ? row.name : '');
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('rosterPrintBtn').style.display = 'inline-block';
+      document.getElementById('rosterPrintBtn').setAttribute('data-id', id);
+      document.getElementById('overlay').classList.add('show');
+    });
+  }
+
+  function printRoster() {
+    var id = document.getElementById('rosterPrintBtn').getAttribute('data-id');
+    var row = findRow(Number(id));
+    myFetch('/api/classroom/' + id + '/roster', 'GET').then(function (res) {
+      if (res.code !== 200) { return; }
+      var data = res.data;
+      var head = '<h2>点名册 · ' + escapeHtml(data.classroomName) + '</h2>'
+        + '<p>学期：' + escapeHtml(row && row.term ? row.term : '—')
+        + '　口令：' + escapeHtml(row ? row.code : '')
+        + '　共 ' + data.total + ' 人　打印日期：' + today() + '</p>';
+      var body = '<table><thead><tr><th>序号</th><th>学号</th><th>姓名</th><th>加入时间</th><th>签到次数</th><th>签名</th></tr></thead><tbody>';
+      var rows = data.rows || [];
+      for (var i = 0; i < rows.length; i++) {
+        body += '<tr><td>' + (i + 1) + '</td><td>' + escapeHtml(rows[i].studentNo || '')
+          + '</td><td>' + escapeHtml(rows[i].realName || '')
+          + '</td><td>' + escapeHtml(rows[i].joinTime == null ? '' : String(rows[i].joinTime).replace('T', ' '))
+          + '</td><td>' + (rows[i].checkinCount == null ? 0 : rows[i].checkinCount)
+          + '</td><td></td></tr>';
+      }
+      body += '</tbody></table>';
+      printHtml(head + body);
+    });
+  }
+
+  // ---------------------------------------------------------------- 信息卡 / 打印
+
+  function printCard(row) {
+    if (!row) { return; }
+    var html = '<h2>课堂信息卡</h2>'
+      + '<table><tbody>'
+      + '<tr><th>课程名称</th><td>' + escapeHtml(row.name) + '</td></tr>'
+      + '<tr><th>课堂口令</th><td style="font-size:26px;letter-spacing:6px;">' + escapeHtml(row.code) + '</td></tr>'
+      + '<tr><th>学期</th><td>' + escapeHtml(row.term || '—') + '</td></tr>'
+      + '<tr><th>起止日期</th><td>' + escapeHtml((row.startDate || '—') + ' ~ ' + (row.endDate || '—')) + '</td></tr>'
+      + '<tr><th>入课方式</th><td>' + (row.joinMode === 'free' ? '自由加入' : '口令入课') + '</td></tr>'
+      + '<tr><th>任课老师</th><td>' + escapeHtml(row.teacherName || user.realName || '') + '</td></tr>'
+      + '</tbody></table>'
+      + '<p>学生端地址：/student/join.html　打印日期：' + today() + '</p>';
+    printHtml(html);
+  }
+
+  function printCardById(id) {
+    var row = findRow(id);
+    if (row) { printCard(row); }
+  }
+
+  function printAllLedger() {
+    if (classroomRows.length === 0) {
+      alert('还没有课堂可以打印');
+      return;
+    }
+    var html = '<h2>课堂清单</h2><p>共 ' + classroomRows.length + ' 节　打印日期：' + today() + '</p>'
+      + '<table><thead><tr><th>编号</th><th>课程</th><th>口令</th><th>学期</th><th>起止</th><th>状态</th><th>成员</th><th>题目</th></tr></thead><tbody>';
+    for (var i = 0; i < classroomRows.length; i++) {
+      var r = classroomRows[i];
+      html += '<tr><td>' + r.id + '</td><td>' + escapeHtml(r.name) + '</td><td>' + escapeHtml(r.code)
+        + '</td><td>' + escapeHtml(r.term || '') + '</td><td>' + escapeHtml((r.startDate || '') + '~' + (r.endDate || ''))
+        + '</td><td>' + (r.status === 0 ? '已结课' : '进行中') + '</td><td>' + (r.memberCount || 0)
+        + '</td><td>' + (r.exerciseCount || 0) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    printHtml(html);
+  }
+
+  function printHtml(html) {
+    document.getElementById('printArea').innerHTML = html;
+    window.print();
+  }
+
+  function today() {
+    var d = new Date();
+    var m = (d.getMonth() + 1 < 10 ? '0' : '') + (d.getMonth() + 1);
+    var day = (d.getDate() < 10 ? '0' : '') + d.getDate();
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  // ---------------------------------------------------------------- 统计
+
+  function showStats(id) {
+    var row = findRow(id);
+    myFetch('/api/classroom/' + id + '/stats', 'GET').then(function (res) {
+      if (res.code !== 200) { return; }
+      renderStats(res.data, row ? row.name : '');
+    });
+  }
+
+  function showLectureStats() {
+    // 全部课堂：把每节课的统计数据分别展示（不多发请求，逐节汇总）
+    var requests = [];
+    for (var i = 0; i < classroomRows.length; i++) {
+      requests.push(myFetch('/api/classroom/' + classroomRows[i].id + '/stats', 'GET'));
+    }
+    Promise.all(requests).then(function (results) {
+      var ok = [];
+      for (var i = 0; i < results.length; i++) {
+        if (results[i].code === 200) { ok.push(results[i].data); }
+      }
+      if (ok.length === 0) {
+        alert('还没有课堂数据');
+        return;
+      }
+      var sum = { member: 0, exercise: 0, interact: 0, answers: 0, homework: 0 };
+      for (var j = 0; j < ok.length; j++) {
+        sum.member += ok[j].memberCount || 0;
+        sum.exercise += ok[j].exerciseCount || 0;
+        sum.interact += ok[j].interactCount || 0;
+        sum.answers += ok[j].answerCount || 0;
+        sum.homework += ok[j].homeworkCount || 0;
+      }
+      document.getElementById('statsTitle').innerText = '全部课堂（' + ok.length + ' 节）';
+      var cells = ''
+        + statCell('课堂数', ok.length)
+        + statCell('学生人次', sum.member)
+        + statCell('题目总数', sum.exercise)
+        + statCell('互动场次', sum.interact)
+        + statCell('答题条数', sum.answers)
+        + statCell('作业份数', sum.homework);
+      document.getElementById('statsGrid').innerHTML = cells;
+      var bars = '';
+      for (var k = 0; k < ok.length; k++) {
+        bars += barLine(ok[k].name, ok[k].avgScore == null ? 0 : ok[k].avgScore, 100, '均分（满分 100 折算）');
+      }
+      document.getElementById('statsBars').innerHTML = bars;
+      document.getElementById('statsCard').style.display = 'block';
+      document.getElementById('statsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  function renderStats(data, name) {
+    document.getElementById('statsTitle').innerText = name;
+    var html = ''
+      + statCell('成员数', data.memberCount)
+      + statCell('题目数', data.exerciseCount)
+      + statCell('互动场次', data.interactCount)
+      + statCell('签到人次', data.checkinCount)
+      + statCell('答题条数', data.answerCount)
+      + statCell('平均分', data.avgScore)
+      + statCell('正确率', data.accuracy + '%')
+      + statCell('签到率', data.checkinRate + '%')
+      + statCell('作业数', data.homeworkCount)
+      + statCell('作业提交', data.homeworkSubmitCount);
+    document.getElementById('statsGrid').innerHTML = html;
+
+    var bars = ''
+      + barLine('平均分', data.avgScore, 100, '满分 100 折算')
+      + barLine('正确率', data.accuracy, 100, '答对条数 / 答题条数')
+      + barLine('签到率', data.checkinRate, 100, '签到人次 / 成员数，封顶 100%');
+    document.getElementById('statsBars').innerHTML = bars;
+    document.getElementById('statsCard').style.display = 'block';
+    document.getElementById('statsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function statCell(label, value) {
+    return '<div class="stat-cell"><div class="num">' + (value == null ? 0 : value)
+      + '</div><div class="lbl">' + escapeHtml(label) + '</div></div>';
+  }
+
+  function barLine(label, value, max, tip) {
+    var percent = Math.max(0, Math.min(100, max === 0 ? 0 : (value || 0) * 100 / max));
+    return '<div class="bar-line">'
+      + '<div class="bar-label"><span>' + escapeHtml(label) + '</span><span>' + (value == null ? 0 : value)
+      + (max === 100 ? '%' : '') + '</span></div>'
+      + '<div class="bar-track" title="' + escapeHtml(tip) + '"><div class="bar-fill" style="width:' + percent + '%"></div></div>'
+      + '</div>';
+  }
+
+  // ---------------------------------------------------------------- 导出
+
+  function exportLedger() {
+    // 导出走 fetch 带 token 头，拿到 CSV 再用 blob 存下来（拦截器只认 header 里的 token）
+    downloadCsv('/api/classroom/export?' + buildQuery(), '课堂台账.csv');
+  }
+
+  function downloadCsv(url, filename) {
+    var token = localStorage.getItem('token');
+    fetch(url, { headers: { 'token': token || '' } }).then(function (resp) {
+      var type = resp.headers.get('Content-Type') || '';
+      if (type.indexOf('json') >= 0) {
+        // 后端返回了 JSON，说明没权限或者条件不合法
+        return resp.json().then(function (res) {
+          alert(res.msg || '导出失败');
+          return null;
+        });
+      }
+      return resp.blob().then(function (blob) {
+        var stamp = today();
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename.replace('.csv', '-' + stamp + '.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
+        return null;
+      });
+    }).catch(function (e) {
+      alert('导出失败：' + e);
+    });
+  }
+
+  // ---------------------------------------------------------------- 弹层
+
+  function closeModal() {
+    document.getElementById('overlay').classList.remove('show');
+    document.getElementById('rosterPrintBtn').style.display = 'none';
+  }
+
+  loadList();
+</script>
 </body>
 </html>

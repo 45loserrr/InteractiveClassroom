@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>作业发布与批改 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <style>
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-danger { background: #fff0f0; border-color: #e5b4b4; color: #a33; }
+    .link-btn { background: none; border: none; padding: 0 6px 0 0; color: #1a73e8; cursor: pointer; font-size: 13px; font-family: inherit; }
+    .link-btn.danger { color: #a33; }
+    .filter-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+    .filter-row .form-row { margin-bottom: 0; min-width: 130px; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #eefaf1; color: #256d36; }
+    .badge.gray { background: #f1f1f1; color: #777; }
+    .badge.warn { background: #fff5e6; color: #a66300; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+    .stat-cell { background: #f6f9ff; border: 1px solid #dbe8fb; border-radius: 6px; padding: 10px 12px; }
+    .stat-cell .num { font-size: 22px; font-weight: bold; color: #1a4f9c; }
+    .stat-cell .lbl { font-size: 12px; color: #666; }
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 200; }
+    .overlay.show { display: flex; }
+    .modal { background: #fff; border-radius: 8px; padding: 18px 22px; width: 900px; max-width: 94vw; max-height: 86vh; overflow: auto; }
+    .modal h3 { margin: 0 0 6px; font-size: 17px; }
+    .score-input { width: 64px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; }
+    .comment-input { width: 100%; min-width: 140px; padding: 4px 6px; border: 1px solid #ccc; border-radius: 4px; }
+    .title-cell { max-width: 260px; }
+    #printArea { display: none; }
+    @media print {
+      .navbar, .container, .overlay { display: none !important; }
+      #printArea { display: block !important; padding: 10mm; }
+      #printArea h2 { font-size: 20px; margin: 0 0 12px; }
+      #printArea table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      #printArea th, #printArea td { border: 1px solid #666; padding: 6px 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/publish.html">发题</a>
+    <a href="/teacher/homework.html" class="active">作业</a>
+    <a href="/screen/" target="_blank">大屏</a>
+    <a href="/report/">数据导出</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1 class="page-title">作业发布与批改</h1>
+  <p class="page-desc">作业 = 一道题库题目 + 截止时间 + 满分 + 附件要求。学生提交后服务端自动判分，老师可以改分、写评语、打回重做；已有人交的作业只能关闭不能删除。</p>
+
+  <div class="card">
+    <h2>当前课堂</h2>
+    <div class="filter-row">
+      <div class="form-row" style="flex:1; min-width:240px;">
+        <label for="classroomSelect">课堂</label>
+        <select class="input" id="classroomSelect" onchange="switchClassroom()"></select>
+      </div>
+      <div class="form-row">
+        <label>&nbsp;</label>
+        <button class="btn" onclick="loadClassrooms()">刷新课堂</button>
+      </div>
+    </div>
+    <p class="muted" id="classroomTip">正在加载课堂…</p>
+  </div>
+
+  <!-- ================= 发布 / 改截止 ================= -->
+  <div class="card">
+    <h2 id="formTitle">发布作业</h2>
+    <input type="hidden" id="editingId">
+
+    <div class="form-row">
+      <label for="exerciseSelect">作业题目（来自当前课堂题库）</label>
+      <select class="input" id="exerciseSelect" onchange="pickExercise()"></select>
+    </div>
+
+    <div class="two-col">
+      <div class="form-row">
+        <label for="hwTitle">作业标题</label>
+        <input class="input" id="hwTitle" maxlength="200" placeholder="默认取题干前 60 字">
+      </div>
+      <div class="form-row">
+        <label for="hwDeadline">截止时间</label>
+        <input class="input" id="hwDeadline" type="datetime-local">
+      </div>
+      <div class="form-row">
+        <label for="hwScore">满分</label>
+        <input class="input" id="hwScore" type="number" min="1" max="100" value="10">
+      </div>
+      <div class="form-row">
+        <label for="hwAttach">附件要求（只做说明，本轮不做文件上传）</label>
+        <input class="input" id="hwAttach" maxlength="500" placeholder="例如：交实验报告 PDF，命名 学号-姓名">
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="saveBtn" onclick="saveHomework()">发布作业</button>
+      <button class="btn" id="cancelBtn" onclick="cancelEdit()" style="display:none;">取消</button>
+      <span class="muted" id="formTip"></span>
+    </div>
+  </div>
+
+  <!-- ================= 作业列表 ================= -->
+  <div class="card">
+    <h2>作业列表 <span class="muted" id="listCount"></span></h2>
+    <div class="filter-row" style="margin-bottom: 12px;">
+      <div class="form-row" style="flex:1; min-width:200px;">
+        <label for="kw">作业标题</label>
+        <input class="input" id="kw" placeholder="模糊匹配标题" onkeydown="if(event.key==='Enter'){loadList()}">
+      </div>
+      <div class="form-row">
+        <label for="ftStatus">状态</label>
+        <select class="input" id="ftStatus" onchange="loadList()">
+          <option value="">全部</option>
+          <option value="1">进行中</option>
+          <option value="2">已关闭</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="ftDeadline">截止</label>
+        <select class="input" id="ftDeadline" onchange="loadList()">
+          <option value="">全部</option>
+          <option value="open">未到期</option>
+          <option value="overdue">已过期</option>
+          <option value="soon">三天内到期</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="ftSort">排序</label>
+        <select class="input" id="ftSort" onchange="loadList()">
+          <option value="id">按编号</option>
+          <option value="deadline">按截止时间</option>
+          <option value="createTime">按发布时间</option>
+          <option value="submitRate">按提交率</option>
+          <option value="status">按状态</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="ftOrder">方向</label>
+        <select class="input" id="ftOrder" onchange="loadList()">
+          <option value="desc">倒序</option>
+          <option value="asc">正序</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" onclick="loadList()">查询</button>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-bottom: 12px;">
+      <button class="btn" onclick="resetFilter()">重置</button>
+      <button class="btn" onclick="exportData('ledger')">导出作业台账</button>
+      <button class="btn" onclick="exportData('score')">导出成绩单</button>
+      <button class="btn" onclick="printList()">打印作业单</button>
+      <button class="btn" onclick="showStats()">作业统计</button>
+    </div>
+
+    <table class="table">
+      <thead>
+      <tr>
+        <th>编号</th>
+        <th>作业标题</th>
+        <th>截止时间</th>
+        <th>满分</th>
+        <th>成员</th>
+        <th>已交</th>
+        <th>提交率</th>
+        <th>按时率</th>
+        <th>均分</th>
+        <th>状态</th>
+        <th style="min-width:190px;">操作</th>
+      </tr>
+      </thead>
+      <tbody id="listBody">
+      <tr><td colspan="11" class="muted">正在加载…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ================= 统计 ================= -->
+  <div class="card" id="statsCard" style="display:none;">
+    <h2>作业统计 <span class="muted" id="statsScope"></span></h2>
+    <div class="stat-grid" id="statsGrid"></div>
+    <table class="table" style="margin-top:14px;">
+      <thead><tr><th>编号</th><th>作业</th><th>成员</th><th>提交数</th><th>提交率</th><th>按时率</th><th>均分</th></tr></thead>
+      <tbody id="statsBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 作业详情 / 批改 -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modalTitle">作业详情</h3>
+    <p class="muted" id="modalSub"></p>
+    <div id="modalBody"></div>
+    <div class="btn-row" style="margin-top:14px;">
+      <button class="btn" onclick="closeModal()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin('teacher');
+  fillUser();
+
+  var classrooms = [];
+  var currentClassroomId = 0;
+  var exercises = [];
+  var listRows = [];
+  var currentDetail = null;
+
+  // ---------------------------------------------------------------- 课堂与题目
+
+  function loadClassrooms() {
+    myFetch('/api/classroom/list?sortBy=id&order=desc', 'GET').then(function (res) {
+      if (res.code !== 200) { return; }
+      classrooms = res.data || [];
+      var select = document.getElementById('classroomSelect');
+      if (classrooms.length === 0) {
+        select.innerHTML = '<option value="0">还没有课堂，先去建课</option>';
+        document.getElementById('classroomTip').innerText = '还没有课堂，请先到「建课」页面建一节。';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < classrooms.length; i++) {
+        var c = classrooms[i];
+        html += '<option value="' + c.id + '">' + escapeHtml(c.name) + '（' + escapeHtml(c.term || '未填学期')
+          + (c.status === 0 ? '·已结课' : '') + '）</option>';
+      }
+      select.innerHTML = html;
+
+      var wanted = getQueryId() || Number(localStorage.getItem('classroomId') || 0);
+      var exists = false;
+      for (var k = 0; k < classrooms.length; k++) {
+        if (classrooms[k].id === wanted) { exists = true; }
+      }
+      currentClassroomId = exists ? wanted : classrooms[0].id;
+      select.value = String(currentClassroomId);
+      var current = findClassroom(currentClassroomId);
+      document.getElementById('classroomTip').innerText = '当前：' + (current ? current.name : '')
+        + '　口令：' + (current ? current.code : '');
+      localStorage.setItem('classroomId', String(currentClassroomId));
+      loadExercises();
+      loadList();
+    });
+  }
+
+  function findClassroom(id) {
+    for (var i = 0; i < classrooms.length; i++) {
+      if (classrooms[i].id === id) { return classrooms[i]; }
+    }
+    return null;
+  }
+
+  function getQueryId() {
+    var items = location.search.replace('?', '').split('&');
+    for (var i = 0; i < items.length; i++) {
+      var pair = items[i].split('=');
+      if (pair[0] === 'classroomId') { return Number(pair[1]); }
+    }
+    return 0;
+  }
+
+  function switchClassroom() {
+    currentClassroomId = Number(document.getElementById('classroomSelect').value);
+    localStorage.setItem('classroomId', String(currentClassroomId));
+    var current = findClassroom(currentClassroomId);
+    document.getElementById('classroomTip').innerText = '当前：' + (current ? current.name : '')
+      + '　口令：' + (current ? current.code : '');
+    cancelEdit();
+    loadExercises();
+    loadList();
+  }
+
+  function loadExercises() {
+    myFetch('/api/exercise/bank?classroomId=' + currentClassroomId + '&sortBy=id&order=desc', 'GET').then(function (res) {
+      var select = document.getElementById('exerciseSelect');
+      if (res.code !== 200) {
+        select.innerHTML = '<option value="0">题库加载失败</option>';
+        return;
+      }
+      exercises = res.data || [];
+      if (exercises.length === 0) {
+        select.innerHTML = '<option value="0">这节课还没有题目，先去发题</option>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < exercises.length; i++) {
+        html += '<option value="' + exercises[i].id + '">#' + exercises[i].id + '　'
+          + escapeHtml(cut(exercises[i].title, 44)) + '（答案 ' + escapeHtml(exercises[i].answer) + '）</option>';
+      }
+      select.innerHTML = html;
+      pickExercise();
+    });
+  }
+
+  function pickExercise() {
+    var id = Number(document.getElementById('exerciseSelect').value);
+    for (var i = 0; i < exercises.length; i++) {
+      if (exercises[i].id === id) {
+        document.getElementById('hwTitle').value = cut(exercises[i].title, 60);
+        return;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 发布 / 改截止
+
+  function saveHomework() {
+    var editingId = document.getElementById('editingId').value;
+    var payload = {
+      classroomId: currentClassroomId,
+      exerciseId: Number(document.getElementById('exerciseSelect').value),
+      title: document.getElementById('hwTitle').value.trim(),
+      deadline: document.getElementById('hwDeadline').value,
+      fullScore: Number(document.getElementById('hwScore').value || 10),
+      attachNote: document.getElementById('hwAttach').value.trim()
+    };
+    if (!payload.deadline) {
+      alert('请填截止时间');
+      return;
+    }
+
+    var url = '/api/homework';
+    var method = 'POST';
+    if (editingId) {
+      url = '/api/homework/' + editingId;
+      method = 'PUT';
+      // 改截止时只传需要的字段，避免误改题目
+      delete payload.classroomId;
+      delete payload.exerciseId;
+    }
+
+    var btn = document.getElementById('saveBtn');
+    btn.disabled = true;
+    myFetch(url, method, payload).then(function (res) {
+      btn.disabled = false;
+      if (res.code !== 200) { return; }
+      document.getElementById('formTip').innerText = editingId
+        ? ('修改成功' + (res.data.extended ? '（已延长截止，迟交同学可补交）' : ''))
+        : '作业已发布';
+      if (!editingId) {
+        document.getElementById('hwAttach').value = '';
+        document.getElementById('hwDeadline').value = '';
+      }
+      cancelEdit();
+      loadList();
+    });
+  }
+
+  function startEdit(id) {
+    var row = null;
+    for (var i = 0; i < listRows.length; i++) {
+      if (listRows[i].id === id) { row = listRows[i]; }
+    }
+    if (!row) { return; }
+
+    document.getElementById('editingId').value = row.id;
+    document.getElementById('hwTitle').value = row.title || '';
+    document.getElementById('hwDeadline').value = toLocalInput(row.deadline);
+    document.getElementById('hwScore').value = row.fullScore || 10;
+    document.getElementById('hwAttach').value = row.attachNote || '';
+    document.getElementById('formTitle').innerText = '修改作业（编号 ' + row.id + '）';
+    document.getElementById('saveBtn').innerText = '保存修改';
+    document.getElementById('cancelBtn').style.display = 'inline-block';
+    document.getElementById('formTip').innerText = '把截止时间往后改就是延长补交';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function toLocalInput(text) {
+    if (!text) { return ''; }
+    // 后端给的是 2026-12-15 23:59:00，datetime-local 要 2026-12-15T23:59
+    return String(text).replace(' ', 'T').substring(0, 16);
+  }
+
+  function cancelEdit() {
+    document.getElementById('editingId').value = '';
+    document.getElementById('hwTitle').value = '';
+    document.getElementById('hwDeadline').value = '';
+    document.getElementById('hwScore').value = 10;
+    document.getElementById('hwAttach').value = '';
+    document.getElementById('formTitle').innerText = '发布作业';
+    document.getElementById('saveBtn').innerText = '发布作业';
+    document.getElementById('cancelBtn').style.display = 'none';
+  }
+
+  // ---------------------------------------------------------------- 列表
+
+  function buildQuery() {
+    var params = ['classroomId=' + currentClassroomId];
+    var kw = document.getElementById('kw').value.trim();
+    if (kw) { params.push('keyword=' + encodeURIComponent(kw)); }
+    var st = document.getElementById('ftStatus').value;
+    if (st) { params.push('status=' + st); }
+    var dl = document.getElementById('ftDeadline').value;
+    if (dl) { params.push('deadlineState=' + encodeURIComponent(dl)); }
+    params.push('sortBy=' + encodeURIComponent(document.getElementById('ftSort').value));
+    params.push('order=' + encodeURIComponent(document.getElementById('ftOrder').value));
+    return params.join('&');
+  }
+
+  function loadList() {
+    if (!currentClassroomId) { return; }
+    var tbody = document.getElementById('listBody');
+    tbody.innerHTML = '<tr><td colspan="11" class="muted">正在加载…</td></tr>';
+    myFetch('/api/homework/list?' + buildQuery(), 'GET').then(function (res) {
+      if (res.code !== 200) {
+        tbody.innerHTML = '<tr><td colspan="11" class="muted">加载失败：' + escapeHtml(res.msg) + '</td></tr>';
+        return;
+      }
+      listRows = res.data || [];
+      renderList();
+    });
+  }
+
+  function renderList() {
+    var tbody = document.getElementById('listBody');
+    document.getElementById('listCount').innerText = '共 ' + listRows.length + ' 份';
+    if (listRows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="11" class="muted">这节课还没有作业，在上面选一道题发布</td></tr>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < listRows.length; i++) {
+      var row = listRows[i];
+      var on = row.status !== 2;
+      html += '<tr>'
+        + '<td>' + row.id + '</td>'
+        + '<td class="title-cell" title="' + escapeHtml(row.title) + '">' + escapeHtml(cut(row.title, 34)) + '</td>'
+        + '<td>' + escapeHtml(row.deadline) + (row.overdue ? '<br><span class="badge warn">已过期</span>' : '') + '</td>'
+        + '<td>' + row.fullScore + '</td>'
+        + '<td>' + row.memberCount + '</td>'
+        + '<td>' + row.submitCount + '</td>'
+        + '<td>' + row.submitRate + '%</td>'
+        + '<td>' + row.onTimeRate + '%</td>'
+        + '<td>' + row.avgScore + '</td>'
+        + '<td><span class="badge' + (on ? '' : ' gray') + '">' + (on ? '进行中' : '已关闭') + '</span></td>'
+        + '<td>'
+        + '<button class="link-btn" onclick="showDetail(' + row.id + ')">详情/批改</button>'
+        + '<button class="link-btn" onclick="startEdit(' + row.id + ')">延长期限</button>'
+        + (on
+          ? '<button class="link-btn" onclick="closeHomework(' + row.id + ')">关闭</button>'
+          : '<button class="link-btn" onclick="reopenHomework(' + row.id + ')">重开</button>')
+        + '<button class="link-btn danger" onclick="deleteHomework(' + row.id + ')">删除</button>'
+        + '</td>'
+        + '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  function resetFilter() {
+    document.getElementById('kw').value = '';
+    document.getElementById('ftStatus').value = '';
+    document.getElementById('ftDeadline').value = '';
+    document.getElementById('ftSort').value = 'id';
+    document.getElementById('ftOrder').value = 'desc';
+    loadList();
+  }
+
+  function closeHomework(id) {
+    if (!confirm('关闭这份作业？已提交的作业和成绩都会保留。')) { return; }
+    myFetch('/api/homework/' + id + '/close', 'POST', {}).then(function (res) {
+      if (res.code === 200) { loadList(); }
+    });
+  }
+
+  function reopenHomework(id) {
+    if (!confirm('重新开放这份作业？')) { return; }
+    myFetch('/api/homework/' + id + '/reopen', 'POST', {}).then(function (res) {
+      if (res.code === 200) { loadList(); }
+    });
+  }
+
+  function deleteHomework(id) {
+    if (!confirm('删除这份作业？只有一个人都没交的时候才能删。')) { return; }
+    myFetch('/api/homework/' + id, 'DELETE').then(function (res) {
+      if (res.code === 200) { loadList(); }
+    });
+  }
+
+  // ---------------------------------------------------------------- 详情与批改
+
+  function showDetail(id) {
+    myFetch('/api/homework/' + id + '/detail', 'GET').then(function (res) {
+      if (res.code !== 200) { return; }
+      var data = res.data;
+      currentDetail = data;
+      var hw = data.homework || {};
+      document.getElementById('modalTitle').innerText = '作业详情 - ' + (hw.title || '');
+      document.getElementById('modalSub').innerText =
+        '截止 ' + (hw.deadline || '') + '　满分 ' + (hw.fullScore || 10) + ' 分　成员 ' + data.memberCount
+        + ' 人　已交 ' + data.submitCount + ' 人　题目答案：' + (data.exerciseAnswer || '')
+        + (hw.attachNote ? '　附件要求：' + hw.attachNote : '');
+
+      var html = '';
+      if (!data.submits || data.submits.length === 0) {
+        html = '<p class="muted">还没有同学提交。把口令发给学生，让学生在作业页提交。</p>';
+      } else {
+        html = '<table class="table"><thead><tr><th>学生</th><th>学号</th><th>选项</th><th>得分</th>'
+          + '<th>迟交</th><th>状态</th><th>提交时间</th><th>评语</th><th style="min-width:110px;">操作</th></tr></thead><tbody>';
+        for (var i = 0; i < data.submits.length; i++) {
+          var s = data.submits[i];
+          var name = s.realName || s.username || ('学生 ' + s.studentId);
+          var statusText = s.status === 2 ? '已打回' : (s.status === 1 ? '已批改' : '待批改');
+          html += '<tr>'
+            + '<td>' + escapeHtml(name) + '</td>'
+            + '<td>' + escapeHtml(s.studentNo || '—') + '</td>'
+            + '<td>' + escapeHtml(s.chooseOption || '') + '</td>'
+            + '<td><input class="score-input" id="score-' + s.studentId + '" type="number" min="0" max="'
+            + (hw.fullScore || 10) + '" value="' + (s.score == null ? '' : s.score) + '"></td>'
+            + '<td>' + (s.late === 1 ? '迟交' : '按时') + '</td>'
+            + '<td>' + statusText + '</td>'
+            + '<td>' + escapeHtml(String(s.submitTime || '').replace('T', ' ')) + '</td>'
+            + '<td><input class="comment-input" id="cmt-' + s.studentId + '" type="text" maxlength="500" value="'
+            + escapeHtml(s.comment || '') + '"></td>'
+            + '<td>'
+            + '<button class="link-btn" onclick="grade(' + s.studentId + ')">保存批改</button>'
+            + '<button class="link-btn danger" onclick="reject(' + s.studentId + ')">打回</button>'
+            + '</td>'
+            + '</tr>';
+        }
+        html += '</tbody></table>';
+      }
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('overlay').classList.add('show');
+    });
+  }
+
+  function grade(studentId) {
+    var hw = (currentDetail && currentDetail.homework) || {};
+    var score = document.getElementById('score-' + studentId).value;
+    var comment = document.getElementById('cmt-' + studentId).value;
+
+    myFetch('/api/homework/' + hw.id + '/grade', 'POST', {
+      studentId: studentId,
+      score: score,
+      comment: comment
+    }).then(function (res) {
+      if (res.code === 200) {
+        document.getElementById('modalTitle').innerText = '作业详情 - ' + (hw.title || '') + '（已保存批改）';
+        loadList();
+      }
+    });
+  }
+
+  function reject(studentId) {
+    var hw = (currentDetail && currentDetail.homework) || {};
+    var reason = prompt('打回重做，填个理由（可以留空）：', '请重做后再提交');
+    if (reason === null) { return; }
+    myFetch('/api/homework/' + hw.id + '/reject', 'POST', {
+      studentId: studentId,
+      comment: reason
+    }).then(function (res) {
+      if (res.code === 200) {
+        showDetail(hw.id);
+      }
+    });
+  }
+
+  function closeModal() {
+    document.getElementById('overlay').classList.remove('show');
+  }
+
+  // ---------------------------------------------------------------- 导出 / 打印
+
+  function exportData(type) {
+    var url = '/api/homework/export?classroomId=' + currentClassroomId + '&type=' + type;
+    var st = document.getElementById('ftStatus').value;
+    if (st) { url += '&status=' + st; }
+    downloadCsv(url, type === 'score' ? '作业成绩单.csv' : '作业台账.csv');
+  }
+
+  function downloadCsv(url, filename) {
+    var token = localStorage.getItem('token');
+    fetch(url, { headers: { 'token': token || '' } }).then(function (resp) {
+      var type2 = resp.headers.get('Content-Type') || '';
+      if (type2.indexOf('json') >= 0) {
+        return resp.json().then(function (res) {
+          alert(res.msg || '导出失败');
+          return null;
+        });
+      }
+      return resp.blob().then(function (blob) {
+        var link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(link.href);
+        return null;
+      });
+    }).catch(function (e) { alert('导出失败：' + e); });
+  }
+
+  function printList() {
+    if (listRows.length === 0) { alert('还没有作业可以打印'); return; }
+    var name = (findClassroom(currentClassroomId) || {}).name || '';
+    var html = '<h2>作业单 · ' + escapeHtml(name) + '</h2>'
+      + '<p>共 ' + listRows.length + ' 份　打印日期：' + today() + '</p>'
+      + '<table><thead><tr><th>编号</th><th>作业标题</th><th>截止时间</th><th>满分</th><th>已交/成员</th><th>状态</th></tr></thead><tbody>';
+    for (var i = 0; i < listRows.length; i++) {
+      var r = listRows[i];
+      html += '<tr><td>' + r.id + '</td><td>' + escapeHtml(r.title) + '</td><td>' + escapeHtml(r.deadline)
+        + '</td><td>' + r.fullScore + '</td><td>' + r.submitCount + '/' + r.memberCount
+        + '</td><td>' + (r.status === 2 ? '已关闭' : '进行中') + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    document.getElementById('printArea').innerHTML = html;
+    window.print();
+  }
+
+  function today() {
+    var d = new Date();
+    var m = (d.getMonth() + 1 < 10 ? '0' : '') + (d.getMonth() + 1);
+    var day = (d.getDate() < 10 ? '0' : '') + d.getDate();
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  // ---------------------------------------------------------------- 统计
+
+  function showStats() {
+    myFetch('/api/homework/stats?classroomId=' + currentClassroomId, 'GET').then(function (res) {
+      if (res.code !== 200) { return; }
+      var data = res.data || {};
+      document.getElementById('statsScope').innerText = data.scope || '';
+      document.getElementById('statsGrid').innerHTML = ''
+        + statCell('作业总数', data.homeworkTotal)
+        + statCell('进行中', data.openCount)
+        + statCell('已关闭', data.closedCount)
+        + statCell('提交份数', data.submitTotal)
+        + statCell('迟交份数', data.lateTotal)
+        + statCell('提交率', (data.submitRate || 0) + '%')
+        + statCell('按时率', (data.onTimeRate || 0) + '%')
+        + statCell('平均分', data.avgScore);
+
+      var body = '';
+      var items = data.items || [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        body += '<tr><td>' + it.id + '</td><td>' + escapeHtml(cut(it.title, 36)) + '</td><td>' + it.memberCount
+          + '</td><td>' + it.submitCount + '</td><td>' + it.submitRate + '%</td><td>' + it.onTimeRate
+          + '%</td><td>' + it.avgScore + '</td></tr>';
+      }
+      document.getElementById('statsBody').innerHTML = body
+        || '<tr><td colspan="7" class="muted">还没有作业</td></tr>';
+      document.getElementById('statsCard').style.display = 'block';
+      document.getElementById('statsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  function statCell(label, value) {
+    return '<div class="stat-cell"><div class="num">' + (value == null ? 0 : value)
+      + '</div><div class="lbl">' + escapeHtml(label) + '</div></div>';
+  }
+
+  function cut(text, max) {
+    var s = String(text || '');
+    return s.length > max ? s.substring(0, max) + '…' : s;
+  }
+
+  loadClassrooms();
+</script>
+</body>
+</html>

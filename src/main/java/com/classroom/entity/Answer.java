@@ -17,6 +17,9 @@ public class Answer {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 所属批次/练习 id */
+    private Long batchId;
+
     /** 题目 id */
     private Long exerciseId;
 
@@ -25,4 +28,13 @@ public class Answer {
 
     /** 学生选的答案，例如 A */
     private String chooseOption;
+
+    /** 老师改判分（主观题） */
+    private Integer teacherScore;
+
+    /** 老师评语 */
+    private String comment;
+
+    /** 雷同标记 0否1是 */
+    private Integer similarFlag;
 }

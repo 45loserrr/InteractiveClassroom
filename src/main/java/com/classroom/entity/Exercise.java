@@ -1,6 +1,7 @@
 package com.classroom.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -8,7 +9,8 @@ import lombok.Data;
 /**
  * 题目表实体，对应数据库的 exercise 表（M2 负责）。
  * options 存的是一个字符串，选项之间用竖线分隔，例如：A.80|B.443|C.8080|D.3306
- * answer 是正确答案，例如 A；学生端接口绝对不能返回这个字段。
+ * answer / analysis 只在老师端返回，学生端接口绝对不能带出去。
+ * type / difficulty / knowledge 是 V5 补的题库分类字段。
  */
 @Data
 @TableName("exercise")
@@ -32,4 +34,17 @@ public class Exercise {
 
     /** 解析，选填 */
     private String analysis;
+
+    /** 题型：single 单选 / judge 判断题 */
+    private String type;
+
+    /** 难度：easy / normal / hard */
+    private String difficulty;
+
+    /** 知识点，例如「HTTP 协议」 */
+    private String knowledge;
+
+    /** 课堂名，题库列表展示用，数据库没有 */
+    @TableField(exist = false)
+    private String classroomName;
 }

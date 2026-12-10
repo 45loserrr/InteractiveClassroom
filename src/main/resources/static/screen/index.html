@@ -11,25 +11,41 @@
       min-height: 100vh;
       background: #123;
       color: #fff;
-      padding: 28px 48px;
+      padding: 24px 48px 30px;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      gap: 18px;
     }
+    body.theme-light { background: #eef2f7; color: #17324d; }
+    body.theme-light .cap { color: #5b7089; }
+    body.theme-light .name { color: #33506d; }
+    body.theme-light .qtitle { color: #17324d; }
+    body.theme-light .row .op { color: #33506d; }
+    body.theme-light .question { border-top-color: #b8c8da; }
+    body.theme-light .qhead button { background: #dbe7f3; color: #17324d; border-color: #9fb8d2; }
+    body.theme-light .qfoot { color: #5b7089; }
+    body.theme-light .rank-row { border-bottom-color: #d2dce7; }
+    body.theme-light .rank-name { color: #33506d; }
     .cap { font-size: 18px; color: #9fb3c8; }
 
     /* 顶部 */
     .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; }
-    .big { font-size: 72px; line-height: 1.1; color: #ffd54f; letter-spacing: 4px; }
+    .big { font-size: 68px; line-height: 1.1; color: #ffd54f; letter-spacing: 4px; }
     .name { font-size: 24px; color: #cfe3f5; margin-top: 6px; }
-
-    .nums { display: flex; gap: 56px; }
-    .nums .num { font-size: 46px; color: #4fc3f7; text-align: center; }
+    .nums { display: flex; gap: 48px; }
+    .nums .num { font-size: 44px; color: #4fc3f7; text-align: center; }
     .nums .num.hi { color: #ffd54f; }
     .nums .cap { margin-top: 4px; text-align: center; }
 
+    .tools { display: flex; justify-content: flex-end; gap: 10px; margin-top: -8px; }
+    .tools button {
+      font-size: 15px; padding: 5px 14px; cursor: pointer;
+      background: #24405a; color: #fff; border: 1px solid #3d6b93; border-radius: 6px;
+    }
+    .tools button.on { background: #ffd54f; color: #1b2b3a; border-color: #ffd54f; }
+
     /* 题目区 */
-    .question { border-top: 1px solid #2b4a68; padding-top: 18px; margin-top: 26px; }
+    .question { border-top: 1px solid #2b4a68; padding-top: 16px; }
     .qhead { display: flex; justify-content: space-between; align-items: center; }
     .qidx { font-size: 22px; color: #ffd54f; }
     .qhead button {
@@ -37,15 +53,35 @@
       background: #24405a; color: #fff; border: 1px solid #3d6b93; border-radius: 6px;
     }
     .qhead button:disabled { opacity: .35; cursor: not-allowed; }
-    .qtitle { font-size: 30px; margin: 14px 0 18px; }
+    .qtitle { font-size: 28px; margin: 12px 0 16px; }
 
-    .row { display: flex; align-items: center; gap: 16px; margin: 12px 0; }
-    .row .op { width: 260px; font-size: 22px; color: #cfe3f5; }
-    .row .track { flex: 1; height: 30px; background: #1d3550; border-radius: 4px; overflow: hidden; }
+    .row { display: flex; align-items: center; gap: 16px; margin: 11px 0; }
+    .row .op { width: 300px; font-size: 22px; color: #cfe3f5; }
+    .row .track { flex: 1; height: 28px; background: #1d3550; border-radius: 4px; overflow: hidden; }
     .row .fill { height: 100%; background: #4fc3f7; width: 0; transition: width .3s; }
     .row .cnt { width: 90px; text-align: right; font-size: 22px; color: #fff; }
+    .qfoot { margin-top: 14px; font-size: 19px; color: #9fb3c8; }
 
-    .qfoot { margin-top: 16px; font-size: 19px; color: #9fb3c8; }
+    /* 排行榜 */
+    .rank { border-top: 1px solid #2b4a68; padding-top: 14px; }
+    .rank-head { display: flex; justify-content: space-between; align-items: center; }
+    .rank-title { font-size: 22px; color: #ffd54f; }
+    .rank-tabs button {
+      font-size: 16px; padding: 5px 16px; margin-left: 8px; cursor: pointer;
+      background: transparent; color: #9fb3c8; border: 1px solid #3d6b93; border-radius: 6px;
+    }
+    .rank-tabs button.active { background: #4fc3f7; color: #102435; border-color: #4fc3f7; font-weight: 700; }
+    .rank-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+    .rank-card {
+      background: rgba(255,255,255,.06); border: 1px solid #2b4a68; border-radius: 8px;
+      padding: 14px 12px; text-align: center; min-height: 116px;
+    }
+    .rank-card.first { border-color: #ffd54f; }
+    .rank-no { font-size: 26px; color: #ffd54f; font-weight: 700; }
+    .rank-name { font-size: 21px; color: #dbeafe; margin: 6px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-score { font-size: 20px; color: #4fc3f7; }
+    .rank-extra { font-size: 14px; color: #9fb3c8; margin-top: 4px; }
+    .rank-empty { color: #9fb3c8; font-size: 18px; padding: 20px 0; }
 
     /* 解析弹层 */
     .mask {
@@ -53,7 +89,6 @@
       display: none; align-items: center; justify-content: center;
     }
     .mask.show { display: flex; }
-
     .panel {
       width: 880px; max-width: 90vw; max-height: 82vh; overflow-y: auto;
       background: #0f2233; border: 1px solid #3d6b93; border-radius: 12px;
@@ -89,6 +124,13 @@
   </div>
 </div>
 
+<div class="tools">
+  <button id="rankCycleBtn" class="on">榜单轮播：开</button>
+  <button id="refreshBtn" class="on">自动刷新：开</button>
+  <button id="themeBtn">切换浅色</button>
+  <button id="fullBtn">全屏</button>
+</div>
+
 <div class="question">
   <div class="qhead">
     <span class="qidx" id="qIndex">暂无题目</span>
@@ -101,6 +143,18 @@
   <p class="qtitle" id="qTitle"></p>
   <div id="bars"></div>
   <p class="qfoot" id="qFoot"></p>
+</div>
+
+<div class="rank">
+  <div class="rank-head">
+    <span class="rank-title">排行榜 · <span id="rankClassName"></span></span>
+    <span class="rank-tabs">
+      <button type="button" data-tab="checkin" class="active">签到速度前5</button>
+      <button type="button" data-tab="answer">答题正确前5</button>
+      <button type="button" data-tab="team">队伍得分榜</button>
+    </span>
+  </div>
+  <div class="rank-list" id="rankList"><div class="rank-empty">暂无排行榜数据</div></div>
 </div>
 
 <div class="mask" id="mask">
@@ -121,15 +175,83 @@
 <script>
   checkLogin();
 
-  // 课堂 id：URL 优先，localStorage 兜底
+  // 课堂 id：URL 优先（避免串课），没有 URL 再读 localStorage
   var classroomId = new URLSearchParams(location.search).get('classroomId')
           || localStorage.getItem('classroomId');
 
   var exercises = [];      // 全部题目
   var current = -1;        // 当前题下标
   var userPicked = false;  // 手动切过题就不再自动跟随
+  var rankData = { checkinTop: [], answerTop: [], teamTop: [] };
+  var rankTab = 'checkin';
+  var autoRefresh = true;
+  var rankCycle = true;
+  var timer = null;
+  var cycleTimer = null;
+  var tabIndex = 0;
+  var tabs = ['checkin', 'answer', 'team'];
 
-  // 渲染当前题，只读本地数据
+  // ---------- 工具按钮 ----------
+  document.getElementById('fullBtn').addEventListener('click', function () {
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+    } else if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen();
+    } else {
+      alert('当前浏览器不支持全屏');
+    }
+  });
+
+  document.getElementById('themeBtn').addEventListener('click', function () {
+    var light = document.body.classList.toggle('theme-light');
+    this.textContent = light ? '切换深色' : '切换浅色';
+  });
+
+  document.getElementById('refreshBtn').addEventListener('click', function () {
+    autoRefresh = !autoRefresh;
+    this.textContent = '自动刷新：' + (autoRefresh ? '开' : '关');
+    this.classList.toggle('on', autoRefresh);
+    resetTimer();
+  });
+
+  document.getElementById('rankCycleBtn').addEventListener('click', function () {
+    rankCycle = !rankCycle;
+    this.textContent = '榜单轮播：' + (rankCycle ? '开' : '关');
+    this.classList.toggle('on', rankCycle);
+    resetCycle();
+  });
+
+  document.querySelectorAll('.rank-tabs button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      rankTab = btn.getAttribute('data-tab');
+      tabIndex = tabs.indexOf(rankTab);
+      setTabActive();
+      renderRank();
+    });
+  });
+
+  function setTabActive() {
+    document.querySelectorAll('.rank-tabs button').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === rankTab);
+    });
+  }
+
+  function resetTimer() {
+    if (timer) clearInterval(timer);
+    timer = autoRefresh ? setInterval(load, 3000) : null;
+  }
+
+  function resetCycle() {
+    if (cycleTimer) clearInterval(cycleTimer);
+    cycleTimer = rankCycle ? setInterval(function () {
+      tabIndex = (tabIndex + 1) % tabs.length;
+      rankTab = tabs[tabIndex];
+      setTabActive();
+      renderRank();
+    }, 6000) : null;
+  }
+
+  // ---------- 题目区 ----------
   function renderQuestion() {
     var bars = document.getElementById('bars');
     var foot = document.getElementById('qFoot');
@@ -154,22 +276,20 @@
         '第 ' + (current + 1) + ' / ' + exercises.length + ' 题';
     document.getElementById('qTitle').innerText = ex.title || '';
 
-    // 没有选项文字就用字母占位
     var texts = (ex.options && ex.options.length) ? ex.options : ['A', 'B', 'C', 'D'];
     var counts = ex.optionCount || {};
     var keys = ['A', 'B', 'C', 'D'];
 
-    // 按本题最大值缩放，最多的那项满格
     var max = 0;
     keys.forEach(function (k) { max = Math.max(max, counts[k] || 0); });
 
     var html = '';
     keys.forEach(function (k, i) {
-      if (i >= texts.length) return;          // 选项少的题后面不画
+      if (i >= texts.length) return;
       var n = counts[k] || 0;
       var w = max > 0 ? (n / max * 100) : 0;
       html += '<div class="row">'
-            + '<span class="op">' + texts[i] + '</span>'
+            + '<span class="op">' + escapeHtml(texts[i]) + '</span>'
             + '<div class="track"><div class="fill" style="width:' + w + '%"></div></div>'
             + '<span class="cnt">' + n + ' 人</span>'
             + '</div>';
@@ -184,35 +304,63 @@
     document.getElementById('analysisBtn').disabled = false;
   }
 
-  // 每 3 秒拉一次数据
-  async function load() {
-    if (!classroomId) return;
-
-    var res = await myFetch('/api/screen/stats?classroomId=' + classroomId, 'GET');
-    if (res.code !== 200) return;
-    var d = res.data;
-
-    document.getElementById('code').innerText = d.classroomCode || '------';
-    document.getElementById('className').innerText = d.classroomName || '';
-
-    document.getElementById('rateNum').innerText = (d.correctRate || 0) + '%';
-    document.getElementById('checkinCount').innerText = d.checkinCount;
-    document.getElementById('answerCount').innerText = d.answerCount;
-    document.getElementById('studentCount').innerText = d.studentCount;
-
-    // 没手动切过题就跟最新一题
-    exercises = d.exercises || [];
-    if (!userPicked) {
-      current = exercises.length - 1;
+  // ---------- 排行榜 ----------
+  function renderRank() {
+    var box = document.getElementById('rankList');
+    var rows = rankTab === 'checkin' ? rankData.checkinTop
+             : rankTab === 'answer' ? rankData.answerTop
+             : rankData.teamTop;
+    if (!rows || !rows.length) {
+      box.innerHTML = '<div class="rank-empty">暂无数据（签到、答题或组队后就有了）</div>';
+      return;
     }
-    renderQuestion();
+    box.innerHTML = rows.map(function (r) {
+      var isTeam = rankTab === 'team';
+      var name = isTeam ? (r.name || '') : (r.name || '');
+      var extra = isTeam ? (r.memberNamesText || '') : (r.time || '');
+      var scoreText = isTeam ? (r.score + ' 题') : (rankTab === 'checkin' ? '第 ' + r.time : r.score + ' 题');
+      return '<div class="rank-card' + (r.rank === 1 ? ' first' : '') + '">'
+           + '<div class="rank-no">' + r.rank + '</div>'
+           + '<div class="rank-name" title="' + escapeHtml(name) + '">' + escapeHtml(name) + '</div>'
+           + '<div class="rank-score">' + escapeHtml(scoreText) + '</div>'
+           + '<div class="rank-extra">' + escapeHtml(extra) + '</div>'
+           + '</div>';
+    }).join('');
   }
 
-  // 查看解析
+  // ---------- 拉数据 ----------
+  async function load() {
+    if (!classroomId) {
+      document.getElementById('code').innerText = '未选课堂';
+      return;
+    }
+    var statsRes = await myFetch('/api/screen/stats?classroomId=' + classroomId, 'GET');
+    if (statsRes.code === 200) {
+      var d = statsRes.data;
+      document.getElementById('code').innerText = d.classroomCode || '------';
+      document.getElementById('className').innerText = d.classroomName || '';
+      document.getElementById('rankClassName').innerText = d.classroomName || '';
+      document.getElementById('rateNum').innerText = (d.correctRate || 0) + '%';
+      document.getElementById('checkinCount').innerText = d.checkinCount;
+      document.getElementById('answerCount').innerText = d.answerCount;
+      document.getElementById('studentCount').innerText = d.studentCount;
+
+      exercises = d.exercises || [];
+      if (!userPicked) current = exercises.length - 1;
+      renderQuestion();
+    }
+
+    var rankRes = await myFetch('/api/screen/rank?classroomId=' + classroomId, 'GET');
+    if (rankRes.code === 200) {
+      rankData = rankRes.data || {};
+      renderRank();
+    }
+  }
+
+  // ---------- 解析弹层 ----------
   function openAnalysis() {
     if (!exercises.length) return;
     var ex = exercises[current];
-
     var texts = (ex.options && ex.options.length) ? ex.options : ['A', 'B', 'C', 'D'];
     var right = ex.correctOption || '';
     var rightIndex = 'ABCD'.indexOf(right);
@@ -235,7 +383,6 @@
     document.getElementById('mask').classList.remove('show');
   }
 
-  // 点背景关闭，点卡片内部不关
   document.getElementById('mask').addEventListener('click', function (e) {
     if (e.target === this) closeAnalysis();
   });
@@ -243,27 +390,18 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeAnalysis();
   });
-
   document.getElementById('analysisBtn').addEventListener('click', openAnalysis);
 
   document.getElementById('prev').addEventListener('click', function () {
-    if (current > 0) {
-      current--;
-      userPicked = true;
-      renderQuestion();
-    }
+    if (current > 0) { current--; userPicked = true; renderQuestion(); }
   });
-
   document.getElementById('next').addEventListener('click', function () {
-    if (current < exercises.length - 1) {
-      current++;
-      userPicked = true;
-      renderQuestion();
-    }
+    if (current < exercises.length - 1) { current++; userPicked = true; renderQuestion(); }
   });
 
   load();
-  setInterval(load, 3000);
+  resetTimer();
+  resetCycle();
 </script>
 
 </body>

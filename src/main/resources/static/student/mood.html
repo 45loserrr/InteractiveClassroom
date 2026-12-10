@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课堂心情 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <style>
+    .emoji-grid { display: flex; flex-wrap: wrap; gap: 14px; margin: 16px 0; }
+    .emoji-btn {
+      width: 120px; padding: 16px 8px; border: 2px solid #ddd; border-radius: 10px;
+      background: #fff; cursor: pointer; font-size: 15px; font-family: inherit;
+    }
+    .emoji-btn .face { display: block; font-size: 40px; margin-bottom: 6px; }
+    .emoji-btn:hover { border-color: #1a73e8; }
+    .emoji-btn.selected { border-color: #1a73e8; background: #eef5ff; }
+    .question { font-size: 20px; font-weight: 600; }
+    .countdown { color: #a33; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/student/">签到</a>
+    <a href="/student/answer.html">答题</a>
+    <a href="/student/mood.html" class="active">课堂心情</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1>课堂心情反馈</h1>
+  <p class="page-desc">匿名提交，不记名、不进成绩，老师只看整体分布。</p>
+
+  <div class="card">
+    <div id="status" class="notice">正在读取当前课堂的心情采集…</div>
+    <div id="moodBox" hidden>
+      <p class="question" id="question"></p>
+      <p class="muted">剩余时间：<span class="countdown" id="countdown">--</span></p>
+      <div class="emoji-grid" id="emojiGrid"></div>
+      <div class="form-row">
+        <label for="reason">想说的话（选填，最多 200 字）</label>
+        <textarea class="input" id="reason" maxlength="200" placeholder="可以留空，完全匿名"></textarea>
+      </div>
+      <button class="btn btn-primary" id="submitBtn">提交心情</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin('student');
+  var LABEL = { happy: '😊', calm: '😌', confused: '🤔', tired: '😪' };
+  var NAME = { happy: '开心', calm: '平静', confused: '困惑', tired: '疲惫' };
+  var selected = '';
+  var endAt = 0;
+  var timer = null;
+  var activeBatchId = 0;
+
+  if (user) {
+    fillUser();
+    checkActive();
+  }
+
+  document.getElementById('submitBtn').addEventListener('click', submit);
+
+  async function checkActive() {
+    var classId = localStorage.getItem('classroomId');
+    var status = document.getElementById('status');
+    if (!classId) {
+      status.className = 'notice notice-error';
+      status.textContent = '还没有进入课堂，请先去签到页输入课堂口令。';
+      return;
+    }
+    var res = await myFetch('/api/mood/active?classroomId=' + classId, 'GET');
+    if (res.code !== 200) { status.textContent = res.msg || '读取失败'; return; }
+    if (!res.data) {
+      status.className = 'notice';
+      status.textContent = '老师暂时没有发起心情采集，请稍后再刷新。';
+      document.getElementById('moodBox').hidden = true;
+      return;
+    }
+    status.className = 'notice notice-ok';
+    status.textContent = '老师发起了心情采集，选一个表情提交吧。';
+    document.getElementById('moodBox').hidden = false;
+    activeBatchId = res.data.batchId;
+    document.getElementById('question').textContent = res.data.question || '你现在的心情怎么样？';
+    endAt = res.data.endTime ? new Date(res.data.endTime.replace(' ', 'T')).getTime() : 0;
+    renderEmojis(res.data.emojis || []);
+    if (timer) clearInterval(timer);
+    timer = setInterval(tick, 1000);
+    tick();
+  }
+
+  function renderEmojis(types) {
+    var grid = document.getElementById('emojiGrid');
+    grid.innerHTML = '';
+    types.forEach(function (t) {
+      var btn = document.createElement('button');
+      btn.className = 'emoji-btn';
+      btn.type = 'button';
+      btn.dataset.type = t;
+      btn.innerHTML = '<span class="face">' + (LABEL[t] || '🙂') + '</span>' + (NAME[t] || t);
+      btn.addEventListener('click', function () {
+        selected = t;
+        grid.querySelectorAll('.emoji-btn').forEach(function (b) { b.classList.remove('selected'); });
+        btn.classList.add('selected');
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function tick() {
+    var el = document.getElementById('countdown');
+    if (!endAt) { el.textContent = '不限时'; return; }
+    var left = Math.floor((endAt - Date.now()) / 1000);
+    if (left <= 0) {
+      el.textContent = '已结束';
+      document.getElementById('submitBtn').disabled = true;
+      if (timer) clearInterval(timer);
+      return;
+    }
+    el.textContent = left + ' 秒';
+  }
+
+  async function submit() {
+    if (!selected) { alert('请先选一个表情'); return; }
+    var btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    var res = await myFetch('/api/mood/submit', 'POST', {
+      batchId: activeBatchId,
+      moodType: selected,
+      reason: document.getElementById('reason').value.trim()
+    });
+    btn.disabled = false;
+    if (res.code !== 200) return;
+    document.getElementById('status').className = 'notice notice-ok';
+    document.getElementById('status').textContent = '提交成功，谢谢你的真实反馈！';
+    document.getElementById('moodBox').hidden = true;
+    if (timer) clearInterval(timer);
+  }
+</script>
+</body>
+</html>

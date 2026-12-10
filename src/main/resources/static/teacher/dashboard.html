@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>教学总览 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <style>
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .kpi { background: #f8fafc; border: 1px solid #ddd; border-radius: 6px; padding: 14px; }
+    .kpi .label { color: #666; font-size: 13px; }
+    .kpi .value { font-size: 26px; font-weight: 700; color: #1a73e8; margin-top: 6px; }
+    .kpi .sub { color: #888; font-size: 12px; margin-top: 4px; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
+    .bar-row .name { width: 130px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-row .track { flex: 1; background: #eef1f5; border-radius: 4px; height: 18px; }
+    .bar-row .fill { height: 100%; background: #4caf50; border-radius: 4px; min-width: 2px; }
+    .bar-row .val { width: 90px; flex: none; text-align: right; color: #555; }
+    .warn { color: #a33; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .pie { width: 150px; height: 150px; border-radius: 50%; background: #eef1f5; margin: 8px auto; }
+    .pie-legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; font-size: 13px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+    .table-scroll { overflow-x: auto; }
+    .risk { color: #a33; font-weight: 600; }
+    .ok { color: #2e7d32; }
+    @media print {
+      .navbar, .no-print { display: none !important; }
+      body { background: #fff; }
+      .container { margin: 0; max-width: none; }
+      .card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/publish.html">发题</a>
+    <a href="/teacher/dashboard.html" class="active">教学总览</a>
+    <a href="/teacher/competition.html">竞赛组队</a>
+    <a href="/teacher/mood.html">心情反馈</a>
+    <a href="/report/">数据导出</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1 class="page-title">教学数据总览与学情分析</h1>
+  <p class="page-desc">所有指标由现有签到、答题数据实时统计；低于阈值会在下面给出提示。</p>
+
+  <div class="card no-print">
+    <div class="form-row" style="display:flex; align-items:center; gap:10px; margin:0;">
+      <label for="classroomSelect" style="margin:0;">选择课堂</label>
+      <select class="input" id="classroomSelect" style="max-width:300px;">
+        <option value="">正在读取课堂…</option>
+      </select>
+      <button class="btn btn-primary" id="loadBtn">刷新数据</button>
+      <button class="btn" id="exportBtn">导出 CSV</button>
+      <button class="btn" id="printBtn">打印学情简报</button>
+      <label style="margin-left:auto;"><input type="checkbox" id="autoRefresh"> 每 10 秒自动刷新</label>
+    </div>
+  </div>
+
+  <div id="status" class="notice">请先选择课堂。</div>
+
+  <div id="dashBody" hidden>
+    <section class="card">
+      <h2>指标卡 · <span id="kpiClass"></span></h2>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <p class="muted" style="margin-top:12px;">口径：签到率 = 已签到人数 / 学生总数；参与度 = 答过题人数 / 学生总数；完成率 = 答过题人数 / 已签到人数；正确率 = 答对数 / 答题数。</p>
+    </section>
+
+    <section class="card">
+      <h2>预警提示</h2>
+      <div id="warnings" class="notice">暂无预警。</div>
+    </section>
+
+    <div class="charts">
+      <section class="card">
+        <h2>签到趋势（按天）</h2>
+        <div id="checkinTrend"></div>
+      </section>
+      <section class="card">
+        <h2>选项分布</h2>
+        <div class="pie" id="optionPie"></div>
+        <div class="pie-legend" id="optionLegend"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>逐题正确率</h2>
+      <div id="exerciseRates"></div>
+    </section>
+
+    <section class="card">
+      <h2>学生画像</h2>
+      <p class="muted">活跃度 = 签到次数 + 答题数 × 2；强弱项最多列 3 道题；正确率低于 60% 或未签到/未答题标记“需关注”。</p>
+      <div class="table-scroll">
+        <table class="table">
+          <thead><tr><th>姓名</th><th>签到</th><th>答题</th><th>答对</th><th>正确率</th><th>活跃度</th><th>最近签到</th><th>强项</th><th>薄弱项</th><th>风险</th></tr></thead>
+          <tbody id="studentRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+  var user = checkLogin('teacher');
+  var timer = null;
+  var currentId = '';
+
+  if (user) {
+    fillUser();
+    loadClassrooms();
+  }
+
+  document.getElementById('loadBtn').addEventListener('click', load);
+  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
+  document.getElementById('classroomSelect').addEventListener('change', function () {
+    currentId = this.value;
+    load();
+  });
+  document.getElementById('autoRefresh').addEventListener('change', function () {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (this.checked) timer = setInterval(load, 10000);
+  });
+
+  async function loadClassrooms() {
+    var sel = document.getElementById('classroomSelect');
+    var res = await myFetch('/api/classroom/list?teacherId=' + user.userId, 'GET');
+    sel.innerHTML = '';
+    if (res.code !== 200 || !Array.isArray(res.data)) {
+      sel.innerHTML = '<option value="">课堂列表读取失败</option>';
+      return;
+    }
+    if (!res.data.length) {
+      sel.innerHTML = '<option value="">还没有课堂，先去建课</option>';
+      return;
+    }
+    res.data.forEach(function (c) {
+      var op = document.createElement('option');
+      op.value = c.id;
+      op.textContent = c.name + '（口令 ' + c.code + '）';
+      sel.appendChild(op);
+    });
+    currentId = String(res.data[0].id);
+    load();
+  }
+
+  async function load() {
+    if (!currentId) {
+      document.getElementById('status').textContent = '请先选择课堂。';
+      return;
+    }
+    var status = document.getElementById('status');
+    status.textContent = '正在读取统计数据…';
+    var [overview, students] = await Promise.all([
+      myFetch('/api/dashboard/overview?classroomId=' + currentId, 'GET'),
+      myFetch('/api/dashboard/students?classroomId=' + currentId, 'GET')
+    ]);
+    if (overview.code !== 200) {
+      status.textContent = overview.msg || '统计读取失败';
+      return;
+    }
+    status.textContent = '数据已更新：' + new Date().toLocaleTimeString();
+    document.getElementById('dashBody').hidden = false;
+    renderOverview(overview.data);
+    renderStudents(students.code === 200 ? students.data : []);
+    document.getElementById('exportBtn').onclick = function () {
+      exportCsv('/api/dashboard/export?classroomId=' + currentId, 'dashboard.csv');
+    };
+  }
+
+  function esc(s) { return escapeHtml(s); }
+
+  function renderOverview(d) {
+    var m = d.metrics || {};
+    document.getElementById('kpiClass').textContent = m.classroomName || '';
+    var cards = [
+      ['学生总数', m.studentCount, '系统学生账号数'],
+      ['已签到', m.checkinCount + ' 人', '签到率 ' + m.checkinRate + '%'],
+      ['答题人数', m.answerCount + ' 次', '参与度 ' + m.participationRate + '%'],
+      ['答对次数', m.correctCount + ' 次', '正确率 ' + m.correctRate + '%'],
+      ['完成率', m.completionRate + '%', '答题人数 / 签到人数'],
+      ['题目数', m.exerciseCount, '本课堂已发题目']
+    ];
+    document.getElementById('kpiGrid').innerHTML = cards.map(function (c) {
+      return '<div class="kpi"><div class="label">' + esc(c[0]) + '</div><div class="value">' + esc(c[1]) + '</div><div class="sub">' + esc(c[2]) + '</div></div>';
+    }).join('');
+
+    var warns = d.warnings || [];
+    var box = document.getElementById('warnings');
+    box.className = warns.length ? 'notice notice-error' : 'notice notice-ok';
+    box.innerHTML = warns.length
+      ? warns.map(function (w) { return '<div class="warn">· ' + esc(w) + '</div>'; }).join('')
+      : '各项指标正常，暂无预警。';
+
+    var trend = d.checkinTrend || [];
+    document.getElementById('checkinTrend').innerHTML = trend.length
+      ? trend.map(function (t) {
+          return barRow(t.day + ' 签到', t.count, Math.max.apply(null, trend.map(function (x) { return x.count; })), t.count + ' 人');
+        }).join('')
+      : '<p class="muted">暂无签到数据</p>';
+
+    var rates = d.exerciseRates || [];
+    document.getElementById('exerciseRates').innerHTML = rates.length
+      ? rates.map(function (r) {
+          return barRow('第' + (rates.indexOf(r) + 1) + '题 ' + (r.title || ''), r.rate, 100, r.rate + '%（' + r.correct + '/' + r.total + '）');
+        }).join('')
+      : '<p class="muted">老师还没有发题</p>';
+
+    renderPie(d.optionCount || {});
+  }
+
+  function barRow(label, value, max, text) {
+    var w = max > 0 ? Math.round(value / max * 100) : 0;
+    return '<div class="bar-row"><span class="name" title="' + esc(label) + '">' + esc(label) + '</span>' +
+           '<span class="track"><span class="fill" style="width:' + w + '%"></span></span>' +
+           '<span class="val">' + esc(text) + '</span></div>';
+  }
+
+  function renderPie(counts) {
+    var keys = ['A', 'B', 'C', 'D'];
+    var colors = ['#1a73e8', '#4caf50', '#ff9800', '#e91e63'];
+    var total = keys.reduce(function (s, k) { return s + (counts[k] || 0); }, 0);
+    var pie = document.getElementById('optionPie');
+    var legend = document.getElementById('optionLegend');
+    if (!total) {
+      pie.style.background = '#eef1f5';
+      legend.textContent = '暂无答题数据';
+      return;
+    }
+    var acc = 0, parts = [];
+    keys.forEach(function (k, i) {
+      var pct = (counts[k] || 0) / total * 100;
+      if (pct > 0) parts.push(colors[i] + ' ' + acc.toFixed(1) + '% ' + (acc + pct).toFixed(1) + '%');
+      acc += pct;
+    });
+    pie.style.background = 'conic-gradient(' + parts.join(',') + ')';
+    legend.innerHTML = keys.map(function (k, i) {
+      return '<span><span class="dot" style="background:' + colors[i] + '"></span>' + k + '：' + (counts[k] || 0) + ' 次</span>';
+    }).join('');
+  }
+
+  function renderStudents(rows) {
+    var tbody = document.getElementById('studentRows');
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="10">暂无签到或答题记录</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(function (r) {
+      var cls = r.risk === '需关注' ? 'risk' : 'ok';
+      return '<tr><td>' + esc(r.name) + '</td><td>' + r.checkinCount + '</td><td>' + r.answerCount +
+        '</td><td>' + r.correctCount + '</td><td>' + r.correctRate + '%</td><td>' + r.activeScore +
+        '</td><td>' + esc(r.lastCheckin) + '</td><td>' + esc((r.strongPoints || []).join('、')) +
+        '</td><td>' + esc((r.weakPoints || []).join('、')) + '</td><td class="' + cls + '">' + esc(r.risk) + '</td></tr>';
+    }).join('');
+  }
+
+  async function exportCsv(url, filename) {
+    var res = await fetch(url, { headers: { token: getLoginUser().token } });
+    if (!res.ok || !(res.headers.get('Content-Type') || '').startsWith('text/csv')) {
+      var e = await res.json().catch(function () { return {}; });
+      alert(e.msg || '导出失败');
+      return;
+    }
+    var blob = await res.blob();
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+</script>
+</body>
+</html>

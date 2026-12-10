@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>在线练习 - 移动互动课堂</title>
+<link rel="stylesheet" href="/css/common.css">
+</head>
+<body>
+
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/student/">签到</a>
+    <a href="/student/answer.html">答题</a>
+    <a href="/student/practice.html" class="active">在线练习</a>
+    <a href="/profile.html">个人中心</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+
+<div class="container">
+  <h1 class="page-title">在线练习</h1>
+
+  <div class="form-row"><label>选择练习</label><select class="input" id="practiceSel" onchange="loadPractice()" style="width:auto"></select></div>
+  <div id="questions"></div>
+
+  <div class="card" id="statCard" style="display:none;">
+    <h2>练习统计</h2>
+    <div id="statBox"></div>
+  </div>
+  <button class="btn" id="btnStat" onclick="loadStat()">查看统计</button>
+</div>
+
+<script src="/js/common.js"></script>
+<script>
+var user = checkLogin('student');
+if (user) { fillUser(); loadPractices(); }
+
+async function loadPractices(){
+  var res = await myFetch('/api/practice/list','GET');
+  if(res.code!==200) return;
+  var list=res.data||[];
+  var sel=document.getElementById('practiceSel');
+  if(!list.length){sel.innerHTML='<option value="">暂无练习</option>';document.getElementById('questions').innerHTML='<div class="notice">老师还没有发布练习</div>';return;}
+  sel.innerHTML=list.map(function(p){return '<option value="'+p.id+'">'+escapeHtml(p.name||p.id)+'</option>';}).join('');
+  loadPractice();
+}
+async function loadPractice(){
+  var id=document.getElementById('practiceSel').value; if(!id) return;
+  var res=await myFetch('/api/practice/'+id,'GET');
+  if(res.code!==200) return;
+  var qs=res.data.questions||[];
+  var box=document.getElementById('questions');
+  if(!qs.length){box.innerHTML='<div class="notice">这个练习还没有题目</div>';return;}
+  var html='';
+  qs.forEach(function(q,i){
+    html+='<div class="card"><h2>'+(i+1)+'. '+escapeHtml(q.title)+'</h2>';
+    (q.options||'').split('|').forEach(function(o){
+      var v=o.trim().charAt(0).toUpperCase();
+      html+='<label class="form-row"><input type="radio" name="q'+q.exerciseId+'" value="'+escapeHtml(v)+'"> '+escapeHtml(o)+'</label>';
+    });
+    html+='<button class="btn btn-primary" id="btn'+q.exerciseId+'" onclick="submitAnswer('+id+','+q.exerciseId+')">提交</button> <span id="res'+q.exerciseId+'"></span></div>';
+  });
+  box.innerHTML=html;
+}
+async function submitAnswer(practiceId,exerciseId){
+  var checked=document.querySelector('input[name="q'+exerciseId+'"]:checked');
+  if(!checked){alert('请先选一个答案');return;}
+  var btn=document.getElementById('btn'+exerciseId); btn.disabled=true; btn.textContent='提交中...';
+  try{
+    var res=await myFetch('/api/practice/'+practiceId+'/answer','POST',{
+      exerciseId:exerciseId,
+      studentId:Number(localStorage.getItem('userId')||0),
+      chooseOption:checked.value
+    });
+    if(res.code!==200) return;
+    var d=res.data;
+    var tip=document.getElementById('res'+exerciseId);
+    tip.innerHTML=(d.correct
+      ? '<span class="tag" style="color:#256d36">答对了！</span>'
+      : '<span class="tag" style="color:#a33">答错了，正确 '+escapeHtml(d.rightAnswer)+'</span>')
+      + (d.analysis? '<div class="muted">解析：'+escapeHtml(d.analysis)+'</div>':'');
+  } finally { btn.disabled=false; btn.textContent='提交'; }
+}
+async function loadStat(){
+  var id=document.getElementById('practiceSel').value; if(!id) return;
+  var res=await myFetch('/api/practice/'+id+'/stats','GET');
+  if(res.code!==200) return;
+  var d=res.data||{};
+  var h='<p>参与 '+d.personCount+' 人，作答 '+d.answerCount+' 次，正确率 <b>'+d.correctRate+'%</b></p>';
+  h+='<p><b>薄弱题目</b>（正确率最低）：</p>';
+  h+=(d.weak||[]).slice(0,5).map(function(w){return '<div>'+escapeHtml(w.title)+' — '+w.rate+'%</div>';}).join('') || '<div class="muted">暂无数据</div>';
+  document.getElementById('statBox').innerHTML=h;
+  document.getElementById('statCard').style.display='';
+}
+</script>
+</body>
+</html>

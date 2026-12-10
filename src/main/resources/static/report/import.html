@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>导入导出中心</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/report/report-tools.css">
+</head>
+<body>
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links"><a href="/report/">数据导出</a><span class="user" id="userName"></span><a href="javascript:logout()">退出</a></div>
+</div>
+<main class="container">
+  <h1 class="page-title">导入导出中心</h1>
+  <p class="print-date"></p>
+  <form id="upload" class="card no-print">
+    <fieldset id="uploadFields" style="border:0;padding:0;margin:0">
+      <div class="report-grid">
+        <label>目标课堂<select id="classroom" name="classroomId" class="input" required><option value="">请选择课堂</option></select></label>
+        <label>CSV 模板<select id="type" name="type" class="input"><option value="member">课堂名单</option><option value="exercise">题库题目</option></select></label>
+      </div>
+      <p id="templateHint"></p>
+      <p><label>选择文件 <input type="file" id="file" name="file" accept=".csv,text/csv" required></label></p>
+      <div class="report-actions">
+        <button type="button" id="template" class="btn">下载模板</button>
+        <button class="btn btn-primary">校验并导入</button>
+        <a href="/report/">签到与答题导出</a>
+        <a href="/report/custom.html">自定义报表</a>
+      </div>
+    </fieldset>
+    <p id="uploadStatus" role="status"></p>
+  </form>
+
+  <section class="card no-print">
+    <h2>导入任务</h2>
+    <form id="filters" class="report-actions">
+      <label>类型<select class="input" id="filterType"><option value="">全部</option><option value="member">课堂名单</option><option value="exercise">题库题目</option></select></label>
+      <label>状态<select class="input" id="filterStatus"><option value="-1">全部</option><option value="1">全部成功</option><option value="2">有失败行</option></select></label>
+      <label>课堂<select class="input" id="filterClass"><option value="0">全部课堂</option></select></label>
+      <label>排序<select class="input" id="sortBy"><option value="time">提交时间</option><option value="rows">总行数</option><option value="status">状态</option></select></label>
+      <button class="btn" id="search">查询</button>
+    </form>
+    <p id="taskStatus" role="status"></p>
+    <div class="report-scroll"><table class="table" id="tasks"></table></div>
+    <div class="report-actions" id="pages"></div>
+  </section>
+
+  <section class="card" id="detail" hidden>
+    <h2 id="detailTitle">导入回执</h2>
+    <p id="taskInfo"></p>
+    <div class="report-actions no-print">
+      <button class="btn" id="saveSuccess">下载成功行</button>
+      <button class="btn" id="saveFailure">下载失败行</button>
+      <button class="btn" id="print">打印回执</button>
+    </div>
+    <div class="report-grid">
+      <div><h3>导入结果</h3><ul class="report-chart" id="successRate"></ul></div>
+      <div><h3>失败原因</h3><ul class="report-chart" id="reasons"></ul><p id="reasonHint"></p></div>
+    </div>
+    <h3>失败明细</h3>
+    <div class="report-scroll"><table class="table" id="failures"></table></div>
+    <p id="failHint"></p>
+  </section>
+</main>
+<script src="/js/common.js"></script>
+<script src="/report/report-tools.js"></script>
+<script>
+const el = id => document.getElementById(id);
+const user = checkLogin('teacher');
+const types = {
+  member: {name: '课堂名单', columns: ['账号', '学号'], example: ['stu01', '20260001']},
+  exercise: {name: '题库题目', columns: ['题干', 'A', 'B', 'C', 'D', '答案', '解析'],
+    example: ['Java 中哪个关键字用于继承？', 'extends', 'implements', 'return', 'static', 'A', 'extends 用于继承类。']}
+};
+let activeTask;
+let detailRequest = 0;
+
+if (user) {
+  fillUser();
+  reportClassrooms(el('classroom'), user).then(() => {
+    for (const option of Array.from(el('classroom').options).slice(1)) el('filterClass').add(option.cloneNode(true));
+  });
+  loadTasks();
+}
+
+function showTemplate() {
+  const hint = el('type').value === 'member' ? '名单账号需已注册。' : '每题填写四个选项，解析可留空。';
+  el('templateHint').textContent = hint + ' 每次上传 1–200 行，文件为 UTF-8 CSV，最大 256 KB。';
+}
+
+el('template').onclick = () => {
+  const template = types[el('type').value];
+  reportCsv(template.name + '模板', template.columns, [template.example]);
+};
+el('type').onchange = showTemplate;
+showTemplate();
+
+el('upload').onsubmit = async event => {
+  event.preventDefault();
+  if (el('uploadFields').disabled || !confirm('校验并写入通过校验的行？')) return;
+  const payload = new FormData(event.currentTarget);
+  el('uploadFields').disabled = true;
+  el('uploadStatus').textContent = '正在导入…';
+  try {
+    // 公共 myFetch 发送 JSON。multipart 的 Content-Type 需要由浏览器自动设置。
+    const response = await fetch('/api/import/upload', {method: 'POST', headers: {token: getLoginUser().token}, body: payload});
+    const result = await response.json();
+    if (result.code === 401) logout();
+    if (result.code !== 200) {
+      el('uploadStatus').textContent = result.msg || '上传失败。';
+      return;
+    }
+    el('uploadStatus').textContent = '导入完成。成功 ' + result.data.success + ' 行，失败 ' + result.data.fail + ' 行。';
+    el('file').value = '';
+    await Promise.all([loadTasks(), showTask(result.data.id)]);
+  } catch (error) {
+    el('uploadStatus').textContent = '上传失败，请检查文件和网络。';
+  } finally {
+    el('uploadFields').disabled = false;
+  }
+};
+
+el('filters').onsubmit = event => {
+  event.preventDefault();
+  loadTasks();
+};
+
+async function loadTasks() {
+  if (el('search').disabled) return;
+  const query = new URLSearchParams({type: el('filterType').value, status: el('filterStatus').value,
+    classroomId: el('filterClass').value, sortBy: el('sortBy').value});
+  el('search').disabled = true;
+  try {
+    const result = await myFetch('/api/import/tasks?' + query);
+    if (result.code !== 200) {
+      el('taskStatus').textContent = result.msg;
+      return;
+    }
+    el('taskStatus').textContent = result.data.length ? '共 ' + result.data.length + ' 条任务。' : '暂无导入任务。';
+    reportTable(el('tasks'), ['时间', '类型', '课堂', '状态', '总行数', '详情'], result.data.map(task => {
+      const button = document.createElement('button');
+      button.className = 'btn';
+      button.textContent = '查看';
+      button.onclick = () => showTask(task.id);
+      return [task.createTime, types[task.type]?.name || task.type, task.classroomName || '—',
+        task.status === 1 ? '全部成功' : task.status === 2 ? '有失败行' : '处理中', task.total, button];
+    }));
+    reportPagination(el('tasks'), el('pages'));
+  } finally {
+    el('search').disabled = false;
+  }
+}
+
+async function showTask(id) {
+  const request = ++detailRequest;
+  const result = await myFetch('/api/import/detail?id=' + id);
+  if (request !== detailRequest || result.code !== 200) return;
+  activeTask = result.data;
+  const task = activeTask;
+  el('detailTitle').textContent = '导入回执 #' + task.id;
+  el('taskInfo').textContent = [types[task.type]?.name || task.type, task.classroomName, task.createTime,
+    '共 ' + task.total + ' 行', '成功 ' + task.success + ' 行', '失败 ' + task.fail + ' 行', '耗时 ' + task.elapsedMs + ' ms'].filter(Boolean).join(' · ');
+  const successRate = task.total ? Math.round(task.success * 1000 / task.total) / 10 : 0;
+  reportChart(el('successRate'), [['成功率', successRate, '%'], ['失败率', task.total ? Math.round(task.fail * 1000 / task.total) / 10 : 0, '%']], 100);
+  reportChart(el('reasons'), Object.entries(task.failureReasons).map(([reason, count]) => [reason, count, ' 行']), task.fail);
+  el('reasonHint').textContent = task.fail ? '' : '暂无失败记录。';
+  const hasFailures = task.failRows.length > 0;
+  el('failures').hidden = !hasFailures;
+  el('failHint').textContent = hasFailures ? '' : '暂无失败行。';
+  reportTable(el('failures'), ['行号', '字段', '原因', '原始内容'],
+    task.failRows.map(row => [row.line || '—', row.field, row.reason, row.values.join(' · ')]));
+  el('saveSuccess').disabled = !task.successRows.length;
+  el('saveFailure').disabled = !hasFailures;
+  el('detail').hidden = false;
+}
+
+el('saveSuccess').onclick = () => reportCsv('导入成功-' + activeTask.id, activeTask.columns, activeTask.successRows.map(row => row.values));
+el('saveFailure').onclick = () => reportCsv('导入失败-' + activeTask.id, ['行号', '字段', '原因', '原始内容'],
+  activeTask.failRows.map(row => [row.line, row.field, row.reason, row.values.join(' · ')]));
+el('print').onclick = reportPrint;
+</script>
+</body>
+</html>
