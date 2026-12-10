@@ -124,7 +124,7 @@ INSERT INTO `answer` (`id`, `batch_id`, `exercise_id`, `student_id`, `choose_opt
 (35, 2, 1, 2, 'A'), (36, 2, 1, 3, 'B'), (37, 2, 2, 2, 'A'), (38, 2, 3, 3, 'B');
 
 INSERT INTO `mood_batch` (`id`, `classroom_id`, `question`, `emojis`, `start_time`, `end_time`, `status`, `create_by`) VALUES
-(1, 1, '你现在的听课状态怎么样？', 'happy,calm,confused,tired', '2026-12-10 10:10:00', '2026-12-10 10:11:00', 0, 1);
+(1, 1, '你现在的听课状态怎么样？', 'happy,calm,confused,tired', '2026-12-10 10:10:00', '2026-12-31 23:59:59', 1, 1);
 
 INSERT INTO `mood` (`id`, `batch_id`, `mood_type`, `reason`, `create_time`) VALUES
 (1, 1, 'happy', NULL, '2026-12-10 10:10:10'),

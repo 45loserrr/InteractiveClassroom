@@ -20,3 +20,8 @@ mybatis-plus:
     map-underscore-to-camel-case: true
     # 控制台打印 SQL，方便调试；答辩前可以删掉这一行
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# 课件/附件上传目录（相对项目根目录）
+classroom:
+  files:
+    directory: ./uploads
