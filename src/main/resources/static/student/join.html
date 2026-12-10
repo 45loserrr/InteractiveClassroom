@@ -71,6 +71,7 @@
     </div>
 
     <button id="joinButton" type="submit" class="btn btn-primary">签到</button>
+    <button id="enrollButton" type="submit" class="btn">仅加入课堂</button>
     <p id="checkinMessage" class="notice" role="status" hidden></p>
     <a id="answerLink" href="/student/answer.html" hidden>去答题</a>
   </form>
@@ -78,7 +79,7 @@
   <section aria-label="签到统计">
     <dl id="checkinStats" class="checkin-stats" aria-busy="true">
       <div class="card">
-        <dt>总签到</dt>
+        <dt>已签到课堂</dt>
         <dd id="statsTotal">—</dd>
       </div>
       <div class="card">
@@ -121,6 +122,7 @@
     const form = document.getElementById('joinForm');
     const input = document.getElementById('classroomCode');
     const button = document.getElementById('joinButton');
+    const enrollButton = document.getElementById('enrollButton');
     const message = document.getElementById('checkinMessage');
     const answerNavLink = document.getElementById('answerNavLink');
     const answerLink = document.getElementById('answerLink');
@@ -157,7 +159,7 @@
     async function loadCheckinStats() {
       const requestId = ++statsRequestId;
       checkinStats.setAttribute('aria-busy', 'true');
-      const response = await myFetch('/api/checkin/my/stats?studentId=' + user.userId);
+      const response = await myFetch('/api/checkin/my/stats');
       if (requestId !== statsRequestId) {
         return;
       }
@@ -180,7 +182,7 @@
 
     async function loadCheckinHistory() {
       const requestId = ++historyRequestId;
-      const response = await myFetch('/api/checkin/my?studentId=' + user.userId);
+      const response = await myFetch('/api/checkin/my');
       if (requestId !== historyRequestId) {
         return;
       }
@@ -234,6 +236,9 @@
 
     form.addEventListener('submit', async function (event) {
       event.preventDefault();
+      if (button.disabled) {
+        return;
+      }
 
       const code = input.value.trim().toUpperCase();
       if (!/^[A-Z0-9]{6}$/.test(code)) {
@@ -242,38 +247,33 @@
       }
 
       button.disabled = true;
+      enrollButton.disabled = true;
       message.hidden = true;
 
       try {
-        // 先用口令查课，拿到课堂 ID。
-        const lookup = await myFetch(
-          '/api/classroom/byCode?code=' + encodeURIComponent(code)
-        );
-        if (lookup.code !== 200) {
-          showCheckinMessage(lookup.msg || '查询课堂失败', 'notice-error');
+        const enrollmentOnly = event.submitter === enrollButton;
+        const result = await myFetch(enrollmentOnly ? '/api/member/join' : '/api/checkin', 'POST', { code });
+        if (result.code !== 200) {
+          showCheckinMessage(result.msg || '操作失败', 'notice-error');
           return;
         }
 
-        // 再用课堂 ID 和当前学生 ID 提交签到。
-        const classroom = lookup.data;
-        const checkin = await myFetch('/api/checkin', 'POST', {
-          classroomId: classroom.id,
-          studentId: user.userId
-        });
-        if (checkin.code !== 200) {
-          showCheckinMessage(checkin.msg || '签到失败', 'notice-error');
+        const classroom = result.data;
+        if (enrollmentOnly) {
+          showCheckinMessage('已加入课堂：' + classroom.classroomName, 'notice-ok');
           return;
         }
 
         // 签到成功后，保存答题页需要的课堂信息。
-        setCurrentClassroom(classroom.id, classroom.name, classroom.code);
+        setCurrentClassroom(classroom.classroomId, classroom.classroomName, classroom.classroomCode);
 
-        showCheckinMessage('签到成功：' + classroom.name, 'notice-ok');
+        showCheckinMessage('签到成功：' + classroom.classroomName, 'notice-ok');
         answerLink.hidden = false;
         loadCheckinHistory();
         loadCheckinStats();
       } finally {
         button.disabled = false;
+        enrollButton.disabled = false;
       }
     });
 
