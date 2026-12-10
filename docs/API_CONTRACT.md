@@ -131,6 +131,7 @@ token: 3f2a9c1d8b7e4f6a9c0d1e2f3a4b5c6d
 | 签到 | POST | `/api/checkin` | M1 | ⬜ 待开发 |
 | 签到列表 | GET | `/api/checkin/list` | M1 | ⬜ 待开发 |
 | 我的签到记录 | GET | `/api/checkin/my` | M1 | ✅ 已实现 |
+| 课堂成员与名单 | GET/POST/PUT/DELETE | `/api/member/**` | 于文博 | ✅ 已实现 |
 | 发布题目 | POST | `/api/exercise` | M2 | ⬜ 待开发 |
 | 题目列表 | GET | `/api/exercise/list` | M2 | ⬜ 待开发 |
 | 提交答案 | POST | `/api/answer` | M4 | ⬜ 待开发 |
@@ -686,6 +687,23 @@ document.getElementById('tbody').innerHTML = html;
 - [ ] 时间统一 `yyyy-MM-dd HH:mm:ss`。
 - [ ] 没登录调接口能看到 401，并且自动跳回登录页。
 - [ ] 自己负责的接口状态在本文档第 3 节改成 ✅。
+
+---
+
+## 10. 课堂成员与名单（模块 3）
+
+老师操作由会话识别，课堂仅限自己开设。列表返回 `data: { rows, total, page, pageSize }`，页码从 1 开始，每页最多 100 条。
+
+| 方法 | 路径 | 请求与结果 |
+| --- | --- | --- |
+| GET | `/api/member/list` | `classroomId` 必填，可按 `studentNo`、`name`、`role`、`source` 筛选。排序 `sortBy=studentNo/name/joined`，支持 `page`、`pageSize`。 |
+| GET | `/api/member/summary` | `classroomId`，返回 `total, bound, active, manual, imported, code` 人数。 |
+| GET | `/api/member/{id}` | `classroomId`，返回 `member` 和其历史签到、答题、答对次数 `activity`。 |
+| POST | `/api/member` | `{ classroomId, studentNo, studentName, username?, role?, nickname? }`，返回成员 ID。 |
+| PUT | `/api/member/{id}` | `{ classroomId, role, nickname }`。角色为 `student/assistant/audit`。 |
+| DELETE | `/api/member/{id}` | `classroomId`；移出名单，保留签到和答题历史。 |
+| POST | `/api/member/import` | URL 带 `classroomId`，multipart 字段 `file`。UTF-8 CSV 首行为「学号,姓名,账号,角色,课堂昵称」，后三列可选。返回 `{ total, inserted, skipped, errors: [{ row, studentNo, reason }] }`。 |
+| POST | `/api/member/join` | 学生用 `{ code }` 入课，返回 `{ classroomId, classroomName }`。按会话账号绑定既有名单，重复入课幂等。 |
 
 ---
 

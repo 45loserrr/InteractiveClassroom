@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课堂成员 - 移动互动课堂</title>
+  <link rel="stylesheet" href="/css/common.css">
+  <link rel="stylesheet" href="/css/m1.css">
+  <script defer src="/js/common.js"></script>
+  <script defer src="/js/m1-ui.js"></script>
+  <script defer src="/js/m1-members.js"></script>
+</head>
+<body>
+<div class="navbar">
+  <div class="brand">移动互动课堂</div>
+  <div class="links">
+    <a href="/teacher/">建课</a>
+    <a href="/teacher/members.html" class="active">课堂成员</a>
+    <a href="/teacher/attendance.html">课堂考勤</a>
+    <span class="user" id="userName"></span>
+    <a href="javascript:logout()">退出</a>
+  </div>
+</div>
+<main class="container">
+  <div class="m1-workspace">
+    <h1 class="page-title">课堂成员</h1>
+    <form class="card" id="memberFilters">
+      <div class="grid">
+        <div class="form-row"><label for="classroomId">课堂</label><select class="input" id="classroomId" name="classroomId" required><option value="">请选择课堂</option></select></div>
+        <div class="form-row"><label for="studentNo">学号</label><input class="input" id="studentNo" name="studentNo" maxlength="50"></div>
+        <div class="form-row"><label for="memberName">姓名或课堂昵称</label><input class="input" id="memberName" name="name" maxlength="50"></div>
+        <div class="form-row"><label for="memberRole">角色</label><select class="input" id="memberRole" name="role"><option value="">全部</option><option value="student">学生</option><option value="assistant">助教</option><option value="audit">旁听</option></select></div>
+        <div class="form-row"><label for="memberSource">来源</label><select class="input" id="memberSource" name="source"><option value="">全部</option><option value="manual">手工添加</option><option value="import">CSV 导入</option><option value="code">口令入课</option></select></div>
+        <div class="form-row"><label for="sortBy">排序</label><select class="input" id="sortBy" name="sortBy"><option value="studentNo">学号</option><option value="name">姓名</option><option value="joined">最新加入</option></select></div>
+      </div>
+      <div class="m1-actions"><button class="btn btn-primary" type="submit">查询</button></div>
+    </form>
+    <section class="card" aria-label="成员操作">
+      <div class="m1-actions">
+        <button id="addMember" class="btn btn-primary" type="button">添加成员</button>
+        <button id="exportMembers" class="btn" type="button">导出名单</button>
+        <button id="printRoster" class="btn" type="button">打印花名册</button>
+        <button id="printSeats" class="btn" type="button">打印座次表</button>
+      </div>
+      <form class="m1-actions" id="importMembers">
+        <label for="memberCsv">导入 UTF-8 CSV</label>
+        <input id="memberCsv" name="file" type="file" accept=".csv,text/csv" required>
+        <button class="btn" type="submit">导入名单</button>
+        <button id="downloadTemplate" type="button" class="btn">下载模板</button>
+        <button id="downloadImportErrors" type="button" class="btn" hidden>下载错误清单</button>
+      </form>
+      <p id="memberNotice" class="notice" role="status" hidden></p>
+      <dl id="memberMetrics" class="m1-metrics"></dl>
+    </section>
+    <section class="card" aria-labelledby="membersTitle">
+      <h2 id="membersTitle">成员名单</h2>
+      <div class="m1-table-wrap">
+        <table class="table">
+          <thead><tr><th>学号</th><th>姓名</th><th>课堂昵称</th><th>账号</th><th>角色</th><th>来源</th><th>加入时间</th><th>操作</th></tr></thead>
+          <tbody id="membersBody"><tr><td colspan="8" class="m1-empty">请选择课堂</td></tr></tbody>
+        </table>
+      </div>
+      <div class="m1-actions"><button id="previousPage" class="btn" disabled>上一页</button><span id="pageInfo"></span><button id="nextPage" class="btn" disabled>下一页</button></div>
+    </section>
+  </div>
+  <section id="m1Print" class="m1-print"></section>
+</main>
+<dialog id="memberEditor" class="m1-dialog">
+  <h2 id="memberEditorTitle">添加成员</h2>
+  <form id="memberForm">
+    <div id="memberIdentity">
+      <div class="form-row"><label for="editStudentNo">学号</label><input class="input" id="editStudentNo" name="studentNo" maxlength="50" required></div>
+      <div class="form-row"><label for="editName">姓名</label><input class="input" id="editName" name="studentName" maxlength="50" required></div>
+      <div class="form-row"><label for="editUsername">平台账号（选填，默认与学号一致）</label><input class="input" id="editUsername" name="username" maxlength="50"></div>
+    </div>
+    <div class="form-row"><label for="editNickname">课堂昵称</label><input class="input" id="editNickname" name="nickname" maxlength="50"></div>
+    <div class="form-row"><label for="editRole">课堂角色</label><select class="input" id="editRole" name="role"><option value="student">学生</option><option value="assistant">助教</option><option value="audit">旁听</option></select></div>
+    <div class="m1-actions"><button class="btn btn-primary" type="submit">保存</button><button class="btn" type="button" id="cancelMemberEdit">取消</button></div>
+  </form>
+</dialog>
+<dialog id="memberDetails" class="m1-dialog">
+  <h2>成员详情</h2>
+  <div id="memberDetailsContent"></div>
+  <form method="dialog" class="m1-actions"><button class="btn">关闭</button></form>
+</dialog>
+</body>
+</html>
