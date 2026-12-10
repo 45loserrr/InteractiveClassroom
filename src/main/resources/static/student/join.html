@@ -279,7 +279,12 @@
 
     const initialHistoryLoad = loadCheckinHistory();
     loadCheckinStats();
-    answerNavLink.addEventListener('click', async function (event) {
+    // 左侧菜单是公共 JS 动态渲染的，这里用事件委托监听“答题”入口
+    document.addEventListener('click', async function (event) {
+      const link = event.target.closest ? event.target.closest('a[href="/student/answer.html"]') : null;
+      if (!link) {
+        return;
+      }
       if (localStorage.getItem('classroomId')) {
         return;
       }
@@ -287,7 +292,7 @@
       await initialHistoryLoad;
 
       if (localStorage.getItem('classroomId')) {
-        location.assign(answerNavLink.href);
+        location.assign('/student/answer.html');
       } else if (historyTable.hidden && !historyStatus.classList.contains('notice-error')) {
         input.focus();
       } else {
