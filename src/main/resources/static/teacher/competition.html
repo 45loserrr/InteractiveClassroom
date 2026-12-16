@@ -45,7 +45,6 @@
       <select class="input" id="classroomSelect" style="max-width:280px;"><option value="">读取中…</option></select>
       <button class="btn" id="refreshBtn">刷新</button>
       <button class="btn" id="exportBtn">导出赛果 CSV</button>
-      <button class="btn" id="printBtn">打印获奖名单</button>
     </div>
   </div>
 
@@ -90,7 +89,6 @@
   if (user) { fillUser(); loadClassrooms(); }
 
   document.getElementById('refreshBtn').addEventListener('click', loadTeams);
-  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
   document.getElementById('classroomSelect').addEventListener('change', function () { resetForm(); loadTeams(); });
   document.getElementById('cancelBtn').addEventListener('click', resetForm);
   document.getElementById('saveBtn').addEventListener('click', saveTeam);

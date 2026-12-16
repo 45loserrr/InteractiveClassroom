@@ -24,15 +24,12 @@ import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/screen")
 public class ScreenController {
-
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @Autowired private ClassroomMapper classroomMapper;  // M2 课堂
     @Autowired private UserMapper       userMapper;       // PM 用户
@@ -126,57 +123,10 @@ public class ScreenController {
         return Result.ok(data);
     }
 
-    // 二、排行榜（大屏 3 秒轮询，无状态，随便刷）
-    @GetMapping("/rank")
-    public Result rank(@RequestParam Long classroomId) {
-        Classroom classroom = classroomMapper.selectById(classroomId);
-        if (classroom == null) {
-            return Result.error("课堂不存在");
-        }
-
-        Map<Long, String> names = studentNames();
-        List<Exercise> exercises = exercisesOf(classroomId);
-        Map<Long, Integer> correctByStudent = correctCountByStudent(exercises);
-
-        // 1) 签到速度前 5：同一学生只取最早一次签到，按时间正序排
-        List<Checkin> checkins = checkinMapper.selectList(
-            new LambdaQueryWrapper<Checkin>()
-                .eq(Checkin::getClassroomId, classroomId)
-                .orderByAsc(Checkin::getCreateTime, Checkin::getId));
-        Map<Long, Checkin> firstCheckin = new LinkedHashMap<>();
-        for (Checkin c : checkins) {
-            firstCheckin.putIfAbsent(c.getStudentId(), c);
-        }
-        List<Map<String, Object>> checkinTop = new ArrayList<>();
-        int cRank = 0;
-        for (Map.Entry<Long, Checkin> entry : firstCheckin.entrySet()) {
-            if (cRank >= 5) break;
-            cRank++;
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("rank", cRank);
-            row.put("studentId", entry.getKey());
-            row.put("name", names.getOrDefault(entry.getKey(), "学生" + entry.getKey()));
-            row.put("time", entry.getValue().getCreateTime() == null
-                    ? "" : entry.getValue().getCreateTime().format(TIME));
-            checkinTop.add(row);
-        }
-
-        // 2) 答题正确数前 5 + 3) 队伍得分榜（队员答对数相加）
-        List<Map<String, Object>> answerTop = rankedByCount(correctByStudent, names, 5);
-        List<Map<String, Object>> teamTop = sortedTeams(classroomId, correctByStudent, names);
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("classroomName", classroom.getName());
-        data.put("checkinTop", checkinTop);
-        data.put("answerTop", answerTop);
-        data.put("teamTop", teamTop);
-        return Result.ok(data);
-    }
-
-    // 三、竞赛队伍增删改查
+    // 二、竞赛队伍增删改查
     @GetMapping("/teams")
     public Result teams(@RequestParam Long classroomId) {
-        // 复用排行榜的算法，保证组队页和大屏看到同一个分数
+        // 队员答对题数相加得到队伍得分
         Map<Long, Integer> correctByStudent = correctCountByStudent(exercisesOf(classroomId));
         return Result.ok(sortedTeams(classroomId, correctByStudent, studentNames()));
     }
@@ -273,7 +223,7 @@ public class ScreenController {
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    // 四、内部小工具
+    // 三、内部小工具
 
     private List<Exercise> exercisesOf(Long classroomId) {
         return exerciseMapper.selectList(
@@ -313,29 +263,6 @@ public class ScreenController {
             }
         }
         return result;
-    }
-
-    
-    private List<Map<String, Object>> rankedByCount(Map<Long, Integer> counts,
-                                                    Map<Long, String> names, int limit) {
-        List<Map.Entry<Long, Integer>> sorted = new ArrayList<>(counts.entrySet());
-        sorted.sort((a, b) -> {
-            int cmp = Integer.compare(b.getValue(), a.getValue());
-            return cmp != 0 ? cmp : Long.compare(a.getKey(), b.getKey());
-        });
-        List<Map<String, Object>> rows = new ArrayList<>();
-        int rank = 0;
-        for (Map.Entry<Long, Integer> e : sorted) {
-            if (rank >= limit) break;
-            rank++;
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("rank", rank);
-            row.put("studentId", e.getKey());
-            row.put("name", names.getOrDefault(e.getKey(), "学生" + e.getKey()));
-            row.put("score", e.getValue());
-            rows.add(row);
-        }
-        return rows;
     }
 
     

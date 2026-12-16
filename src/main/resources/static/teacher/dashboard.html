@@ -18,9 +18,6 @@
     .bar-row .val { width: 90px; flex: none; text-align: right; color: #555; }
     .warn { color: #a33; }
     .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    .pie { width: 150px; height: 150px; border-radius: 50%; background: #eef1f5; margin: 8px auto; }
-    .pie-legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; font-size: 13px; }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
     .table-scroll { overflow-x: auto; }
     .risk { color: #a33; font-weight: 600; }
     .ok { color: #2e7d32; }
@@ -60,8 +57,6 @@
       </select>
       <button class="btn btn-primary" id="loadBtn">刷新数据</button>
       <button class="btn" id="exportBtn">导出 CSV</button>
-      <button class="btn" id="printBtn">打印学情简报</button>
-      <label style="margin-left:auto;"><input type="checkbox" id="autoRefresh"> 每 10 秒自动刷新</label>
     </div>
   </div>
 
@@ -86,8 +81,7 @@
       </section>
       <section class="card">
         <h2>选项分布</h2>
-        <div class="pie" id="optionPie"></div>
-        <div class="pie-legend" id="optionLegend"></div>
+        <div id="optionBars"></div>
       </section>
     </div>
 
@@ -112,7 +106,6 @@
 <script src="/js/common.js?v=20261210b"></script>
 <script>
   var user = checkLogin('teacher');
-  var timer = null;
   var currentId = '';
 
   if (user) {
@@ -121,14 +114,9 @@
   }
 
   document.getElementById('loadBtn').addEventListener('click', load);
-  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
   document.getElementById('classroomSelect').addEventListener('change', function () {
     currentId = this.value;
     load();
-  });
-  document.getElementById('autoRefresh').addEventListener('change', function () {
-    if (timer) { clearInterval(timer); timer = null; }
-    if (this.checked) timer = setInterval(load, 10000);
   });
 
   async function loadClassrooms() {
@@ -215,7 +203,7 @@
         }).join('')
       : '<p class="muted">老师还没有发题</p>';
 
-    renderPie(d.optionCount || {});
+    renderOptions(d.optionCount || {});
   }
 
   function barRow(label, value, max, text) {
@@ -225,26 +213,20 @@
            '<span class="val">' + esc(text) + '</span></div>';
   }
 
-  function renderPie(counts) {
+  function renderOptions(counts) {
     var keys = ['A', 'B', 'C', 'D'];
-    var colors = ['#1a73e8', '#4caf50', '#ff9800', '#e91e63'];
-    var total = keys.reduce(function (s, k) { return s + (counts[k] || 0); }, 0);
-    var pie = document.getElementById('optionPie');
-    var legend = document.getElementById('optionLegend');
-    if (!total) {
-      pie.style.background = '#eef1f5';
-      legend.textContent = '暂无答题数据';
+    var box = document.getElementById('optionBars');
+    var max = Math.max.apply(null, keys.map(function (k) { return counts[k] || 0; }));
+    if (!max) {
+      box.innerHTML = '<p class="muted">暂无答题数据</p>';
       return;
     }
-    var acc = 0, parts = [];
-    keys.forEach(function (k, i) {
-      var pct = (counts[k] || 0) / total * 100;
-      if (pct > 0) parts.push(colors[i] + ' ' + acc.toFixed(1) + '% ' + (acc + pct).toFixed(1) + '%');
-      acc += pct;
-    });
-    pie.style.background = 'conic-gradient(' + parts.join(',') + ')';
-    legend.innerHTML = keys.map(function (k, i) {
-      return '<span><span class="dot" style="background:' + colors[i] + '"></span>' + k + '：' + (counts[k] || 0) + ' 次</span>';
+    box.innerHTML = keys.map(function (k) {
+      var n = counts[k] || 0;
+      var w = Math.round(n / max * 100);
+      return '<div class="bar-row"><span class="name">' + k + '</span>' +
+             '<span class="track"><span class="fill" style="width:' + w + '%"></span></span>' +
+             '<span class="val">' + n + ' 次</span></div>';
     }).join('');
   }
 

@@ -49,7 +49,6 @@
       <select class="input" id="classroomSelect" style="max-width:280px;"><option value="">读取中…</option></select>
       <button class="btn" id="refreshBtn">刷新</button>
       <button class="btn" id="exportBtn">导出匿名明细 CSV</button>
-      <button class="btn" id="printBtn">打印氛围记录卡</button>
     </div>
   </div>
 
@@ -106,7 +105,6 @@
   var COLOR = { happy: '#4caf50', calm: '#1a73e8', confused: '#ff9800', tired: '#e91e63' };
 
   document.getElementById('refreshBtn').addEventListener('click', loadBatches);
-  document.getElementById('printBtn').addEventListener('click', function () { window.print(); });
   document.getElementById('classroomSelect').addEventListener('change', function () { resetForm(); loadBatches(); });
   document.getElementById('startBtn').addEventListener('click', startBatch);
   document.getElementById('cancelBtn').addEventListener('click', resetForm);

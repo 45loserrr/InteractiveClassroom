@@ -18,7 +18,7 @@ UPDATE `mood_batch` SET `question` = '你现在的心情怎么样？'
 UPDATE `mood_batch` SET `emojis` = 'happy,calm,confused,tired'
  WHERE `emojis` IS NULL OR `emojis` = '';
 
--- 2. 模块 28：竞赛队伍（简化为"组队表 + 得分汇总 + 大屏排行榜"，不做逐轮赛制）
+-- 2. 模块 28：竞赛队伍（简化为"组队表 + 得分汇总"，不做逐轮赛制）
 CREATE TABLE IF NOT EXISTS `comp_team` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT,
   `classroom_id` BIGINT NOT NULL COMMENT '课堂 id',
