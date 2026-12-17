@@ -724,11 +724,17 @@ public class HomeworkController {
             List<Homework> homeworks = homeworkMapper.selectList(wrapper);
             for (Homework homework : homeworks) {
                 HomeworkSubmit submit = findSubmit(homework.getId(), me.userId());
+                Exercise homeworkExercise = homework.getExerciseId() == null ? null
+                        : exerciseMapper.selectById(homework.getExerciseId());
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("id", homework.getId());
                 item.put("classroomId", classroom.getId());
                 item.put("classroomName", classroom.getName());
                 item.put("title", homework.getTitle());
+                // 给微信小程序学生端展示题干与选项（作业本质是一道 A-D 客观题）
+                item.put("exerciseId", homework.getExerciseId());
+                item.put("questionTitle", homeworkExercise == null ? "" : homeworkExercise.getTitle());
+                item.put("options", homeworkExercise == null ? "" : homeworkExercise.getOptions());
                 item.put("deadline", homework.getDeadline() == null ? "" : homework.getDeadline().format(OUT));
                 item.put("fullScore", homework.getFullScore());
                 item.put("attachNote", homework.getAttachNote());

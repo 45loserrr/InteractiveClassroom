@@ -79,6 +79,7 @@ public class AnswerController {
         Map<String, Object> data = new HashMap<>();
         data.put("correct", correct);
         data.put("rightAnswer", right);
+        data.put("analysis", exercise.getAnalysis());
         return Result.ok("提交成功", data);
     }
 

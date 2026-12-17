@@ -52,11 +52,15 @@
       localStorage.setItem('realName', res.data.realName || res.data.username);
       localStorage.setItem('userId', res.data.id);
 
-      // 老师去教师端，学生去学生端
+      // 网页端只保留教师端；学生端已迁移到微信小程序
       if (res.data.role === 'teacher') {
         location.href = '/teacher/';
       } else {
-        location.href = '/student/';
+        localStorage.removeItem('token');
+        localStorage.removeItem('role');
+        localStorage.removeItem('realName');
+        localStorage.removeItem('userId');
+        alert('学生端已迁移到微信小程序，请使用微信小程序登录；教师请使用教师账号登录网页端。');
       }
     }
   }
