@@ -1,0 +1,127 @@
+<view class="page profile-page">
+  <view class="profile-hero">
+    <view class="profile-orb orb-a"></view>
+    <view class="profile-orb orb-b"></view>
+    <view class="profile-top">
+      <view class="profile-avatar">{{avatarText}}</view>
+      <view class="profile-main">
+        <view class="profile-name">{{displayName}}</view>
+        <view class="profile-account">
+          <text class="role-pill">学生</text>
+          <text class="profile-username">{{user.userName}}</text>
+        </view>
+        <view class="profile-dept" wx:if="{{user.deptName}}">{{user.deptName}}</view>
+      </view>
+    </view>
+    <view class="profile-class">
+      <view class="pc-left" bindtap="goCheckin">
+        <view class="pc-label">当前课堂</view>
+        <view class="pc-name">{{classroom.name}}</view>
+      </view>
+      <view class="pc-actions">
+        <view class="pc-btn" wx:if="{{classroom.code}}" catchtap="copyCode">口令 {{classroom.code}}</view>
+        <view class="pc-btn solid" catchtap="goCheckin">切换课堂 ›</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="profile-body">
+    <view class="card stats-card">
+      <view class="stats-head">
+        <view>
+          <view class="card-title">学习档案</view>
+          <view class="card-sub">你的课堂参与与作答情况</view>
+        </view>
+        <view class="stats-refresh" bindtap="refresh">刷新</view>
+      </view>
+      <view class="profile-stats">
+        <view class="pstat">
+          <view class="pstat-num brand">{{stats.checkinTotal}}</view>
+          <view class="pstat-label">已签到课堂</view>
+        </view>
+        <view class="pstat">
+          <view class="pstat-num">{{stats.answerTotal}}</view>
+          <view class="pstat-label">已答题数</view>
+        </view>
+        <view class="pstat">
+          <view class="pstat-num green">{{stats.rateText}}</view>
+          <view class="pstat-label">答题正确率</view>
+        </view>
+        <view class="pstat">
+          <view class="pstat-num {{stats.unread > 0 ? 'warn' : ''}}">{{stats.unread}}</view>
+          <view class="pstat-label">未读消息</view>
+        </view>
+      </view>
+      <view wx:if="{{statsError}}" class="banner banner-error stats-error">
+        <text class="banner-icon">!</text><text class="banner-text">{{statsError}}</text>
+      </view>
+    </view>
+
+    <view class="section-head">
+      <view>
+        <view class="section-title"><text class="dot"></text>我的服务</view>
+        <view class="section-sub">常用功能快捷入口</view>
+      </view>
+    </view>
+
+    <view class="card menu-card">
+      <view
+        wx:for="{{menus}}"
+        wx:key="key"
+        class="menu-item"
+        data-url="{{item.url}}"
+        data-key="{{item.key}}"
+        bindtap="goMenu"
+      >
+        <view class="menu-icon {{item.tone}}">{{item.icon}}</view>
+        <view class="menu-info">
+          <view class="menu-title-row">
+            <text class="menu-title">{{item.title}}</text>
+            <text wx:if="{{item.badge}}" class="menu-badge">{{item.badge}}</text>
+          </view>
+          <view class="menu-desc">{{item.desc}}</view>
+        </view>
+        <view class="menu-arrow">›</view>
+      </view>
+    </view>
+
+    <view class="section-head">
+      <view>
+        <view class="section-title"><text class="dot"></text>账号信息</view>
+        <view class="section-sub">仅展示当前登录学生的基础资料</view>
+      </view>
+    </view>
+
+    <view class="card info-card">
+      <view class="info-row">
+        <text class="info-key">姓名</text>
+        <text class="info-val">{{displayName}}</text>
+      </view>
+      <view class="info-row">
+        <text class="info-key">学生账号</text>
+        <text class="info-val">{{user.userName}}</text>
+      </view>
+      <view class="info-row">
+        <text class="info-key">院系 / 班级</text>
+        <text class="info-val">{{user.deptName || '未填写'}}</text>
+      </view>
+      <view class="info-row">
+        <text class="info-key">邮箱</text>
+        <text class="info-val">{{user.email || '未填写'}}</text>
+      </view>
+      <view class="info-row">
+        <text class="info-key">手机号</text>
+        <text class="info-val">{{user.phone || '未填写'}}</text>
+      </view>
+      <view class="info-row">
+        <text class="info-key">当前课堂</text>
+        <text class="info-val">{{classroom.name}}{{classroom.code ? '（' + classroom.code + '）' : ''}}</text>
+      </view>
+    </view>
+
+    <button class="logout-btn" loading="{{loggingOut}}" disabled="{{loggingOut}}" bindtap="logoutTap">{{loggingOut ? '正在退出…' : '退出登录'}}</button>
+
+    <view class="about-line">移动互动课堂 · 学生端 v{{version}}</view>
+    <view class="about-line">仅限学生账号使用 · 教师请使用 PC 网页端</view>
+  </view>
+</view>

@@ -1,0 +1,117 @@
+<view class="page mood-page">
+  <view class="mood-hero">
+    <view class="mood-orb orb-a"></view>
+    <view class="mood-orb orb-b"></view>
+    <view class="mood-hero-label">当前课堂 · {{classroom.name}}</view>
+    <view class="mood-hero-title">课堂心情反馈</view>
+    <view class="mood-hero-desc">匿名表达此刻的心情，老师看不到是谁填的。你的真实感受，能让课堂变得更好。</view>
+    <view class="mood-hero-tags">
+      <view class="mood-hero-tag">🔒 完全匿名</view>
+      <view class="mood-hero-tag">💬 理由选填</view>
+      <view class="mood-hero-tag">⏱ 限时采集</view>
+    </view>
+  </view>
+
+  <view class="card mood-card">
+    <!-- 首次加载 -->
+    <block wx:if="{{loading && !loaded}}">
+      <view class="loading-row"><view class="spinner"></view><text>正在读取当前课堂的心情采集…</text></view>
+    </block>
+
+    <!-- 加载失败 -->
+    <block wx:elif="{{error}}">
+      <view class="error-state">
+        <view class="error-icon">{{errorCode === 403 ? '🔒' : '📡'}}</view>
+        <view class="error-title">{{errorCode === 403 ? '暂时无法参与心情反馈' : '心情采集加载失败'}}</view>
+        <view class="error-desc">{{error}}</view>
+        <view class="error-action"><view class="btn btn-ghost btn-sm" bindtap="retry">重新加载</view></view>
+      </view>
+    </block>
+
+    <!-- 无进行中的采集 -->
+    <block wx:elif="{{!batch}}">
+      <view class="empty-state mood-empty">
+        <view class="empty-icon">💭</view>
+        <view class="empty-title">老师暂时没有发起</view>
+        <view class="empty-desc">老师发起课堂心情采集后，会出现在这里。可以稍后刷新看看。</view>
+        <view class="empty-action"><view class="btn btn-ghost btn-sm" bindtap="retry">刷新一下</view></view>
+      </view>
+    </block>
+
+    <!-- 已提交 -->
+    <block wx:elif="{{submitted}}">
+      <view class="empty-state mood-result">
+        <view class="result-emoji">🎉</view>
+        <view class="empty-title">提交成功，谢谢你的真实反馈！</view>
+        <view class="empty-desc">你的心情已匿名记录，老师不会看到是谁提交的。</view>
+        <view class="result-actions">
+          <view class="btn btn-ghost btn-sm" bindtap="submitAgain">再填一次</view>
+          <view class="btn btn-soft btn-sm result-refresh" bindtap="retry">刷新状态</view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 已结束 -->
+    <block wx:elif="{{expired}}">
+      <view class="empty-state mood-result">
+        <view class="result-emoji">⏰</view>
+        <view class="empty-title">本次心情采集已结束</view>
+        <view class="empty-desc">感谢关注，请等待老师下一次发起心情采集。</view>
+        <view class="empty-action"><view class="btn btn-ghost btn-sm" bindtap="retry">刷新看看</view></view>
+      </view>
+    </block>
+
+    <!-- 进行中的采集 -->
+    <block wx:else>
+      <view class="mood-question-row">
+        <view class="mood-question-label">本期话题</view>
+        <view class="mood-countdown">⏱ 剩余 <text class="countdown-strong">{{countdownText}}</text></view>
+      </view>
+      <view class="mood-question">{{batch.question}}</view>
+
+      <view class="mood-hint">选一个最接近你此刻心情的表情<text class="mood-required">*</text></view>
+      <view class="mood-grid">
+        <view
+          wx:for="{{batch.emojis}}"
+          wx:key="type"
+          class="mood-item {{selected === item.type ? 'selected' : ''}}"
+          data-type="{{item.type}}"
+          bindtap="selectMood"
+        >
+          <view class="mood-face">{{item.emoji}}</view>
+          <view class="mood-name">{{item.label}}</view>
+          <view wx:if="{{selected === item.type}}" class="mood-check">✓</view>
+        </view>
+      </view>
+
+      <view class="reason-head">
+        <view class="reason-label">想说的话<text class="reason-optional">（选填）</text></view>
+        <view class="reason-count">{{reasonLen}}/200</view>
+      </view>
+      <textarea
+        class="textarea mood-textarea"
+        placeholder="可以留空，完全匿名。说说你的感受或建议…"
+        placeholder-class="input-ph"
+        maxlength="200"
+        value="{{reason}}"
+        bindinput="onReasonInput"
+        show-confirm-bar="{{false}}"
+      />
+
+      <view wx:if="{{formError}}" class="banner banner-error mood-form-error">
+        <text class="banner-icon">!</text>
+        <text class="banner-text">{{formError}}</text>
+      </view>
+
+      <button
+        class="btn btn-primary btn-block mood-submit"
+        loading="{{submitting}}"
+        disabled="{{submitting || !selected || expired}}"
+        bindtap="submitMood"
+      >{{submitting ? '提交中…' : '提交心情'}}</button>
+      <view class="mood-privacy">🔒 本次反馈完全匿名，不会记录你的姓名或学号，也不会计入成绩。</view>
+    </block>
+  </view>
+
+  <view class="page-footer-tip">心情反馈用于了解课堂状态，请真实表达 · 下拉可刷新</view>
+</view>

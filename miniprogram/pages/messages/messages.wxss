@@ -1,0 +1,440 @@
+.tab-panel {
+  min-height: 300rpx;
+}
+
+/* ---------- 我的消息 ---------- */
+.msg-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 2rpx 4rpx 20rpx;
+}
+
+.msg-summary-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.msg-summary-title {
+  font-size: 31rpx;
+  font-weight: 700;
+  color: #2D2A26;
+  line-height: 1.45;
+}
+
+.msg-summary-sub {
+  margin-top: 4rpx;
+  font-size: 23rpx;
+  color: #9A938C;
+  line-height: 1.55;
+}
+
+.msg-summary-sub .warn {
+  color: #F2612A;
+  font-weight: 600;
+}
+
+.mark-all {
+  flex: none;
+  margin-left: 14rpx;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: #FFF1E8;
+  border: 2rpx solid #FFD6C2;
+  color: #F2612A;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.mark-all.disabled {
+  background: #F5F1EC;
+  border-color: #F0EAE3;
+  color: #B0A79E;
+}
+
+.msg-card {
+  padding: 24rpx 24rpx 16rpx;
+}
+
+.msg-unread {
+  background: #FFFCF9;
+  border: 2rpx solid #FFE3D2;
+}
+
+.msg-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.msg-sender {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.sender-avatar {
+  flex: none;
+  width: 68rpx;
+  height: 68rpx;
+  margin-right: 16rpx;
+  border-radius: 22rpx;
+  background: linear-gradient(135deg, #FFD8C2, #FFB392);
+  color: #A34B1E;
+  font-size: 29rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sender-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sender-name {
+  font-size: 27rpx;
+  font-weight: 600;
+  color: #3A342E;
+  line-height: 1.45;
+}
+
+.msg-time {
+  margin-top: 2rpx;
+  font-size: 22rpx;
+  color: #A39B93;
+  line-height: 1.5;
+}
+
+.msg-title-row {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 18rpx;
+}
+
+.unread-dot {
+  flex: none;
+  width: 14rpx;
+  height: 14rpx;
+  margin: 14rpx 12rpx 0 0;
+  border-radius: 50%;
+  background: #FF6B3D;
+  box-shadow: 0 0 0 6rpx rgba(255, 107, 61, 0.12);
+}
+
+.msg-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #2D2A26;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.msg-unread .msg-title {
+  color: #2D2A26;
+}
+
+.msg-preview {
+  margin-top: 10rpx;
+  font-size: 25rpx;
+  color: #7A746C;
+  line-height: 1.65;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.msg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 16rpx;
+  padding-top: 12rpx;
+  border-top: 2rpx solid #F5F0EB;
+}
+
+.msg-action {
+  padding: 10rpx 18rpx;
+  margin-left: 8rpx;
+  font-size: 24rpx;
+  color: #F2612A;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.msg-action.danger {
+  color: #D9484D;
+}
+
+.list-end {
+  padding: 18rpx 0 20rpx;
+  text-align: center;
+  font-size: 22rpx;
+  color: #B0A79E;
+}
+
+/* ---------- 我的待办 ---------- */
+.todo-summary {
+  padding: 26rpx 26rpx 20rpx;
+  background: linear-gradient(140deg, #FFF9F3 0%, #FFF1E6 100%);
+  border: 2rpx solid #FFE7D6;
+  box-shadow: none;
+}
+
+.todo-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.todo-summary-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-summary-title {
+  font-size: 31rpx;
+  font-weight: 700;
+  color: #4A3425;
+  line-height: 1.45;
+}
+
+.todo-summary-sub {
+  margin-top: 5rpx;
+  font-size: 22rpx;
+  color: #A47E66;
+  line-height: 1.55;
+}
+
+.add-todo-btn {
+  flex: none;
+  margin-left: 14rpx;
+  padding: 12rpx 24rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #FF8E5A, #FF6B3D);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.5;
+  box-shadow: 0 8rpx 18rpx rgba(255, 107, 61, 0.22);
+  white-space: nowrap;
+}
+
+.todo-progress {
+  margin-top: 22rpx;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.todo-progress-label {
+  margin-top: 10rpx;
+  text-align: right;
+  font-size: 21rpx;
+  color: #A47E66;
+  line-height: 1.4;
+}
+
+.todo-card {
+  padding: 24rpx 24rpx 14rpx;
+}
+
+.todo-done {
+  background: #FCFBF9;
+  box-shadow: none;
+  border: 2rpx solid #F1ECE6;
+}
+
+.todo-main {
+  display: flex;
+  align-items: flex-start;
+}
+
+.todo-check {
+  flex: none;
+  width: 48rpx;
+  height: 48rpx;
+  margin: 4rpx 18rpx 0 0;
+  border-radius: 50%;
+  border: 3rpx solid #D8CFC6;
+  background: #FFFFFF;
+  color: #FFFFFF;
+  font-size: 25rpx;
+  font-weight: 700;
+  line-height: 42rpx;
+  text-align: center;
+}
+
+.todo-check.checked {
+  background: #2BB673;
+  border-color: #2BB673;
+}
+
+.todo-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-title-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.todo-title {
+  flex: 1;
+  min-width: 0;
+  margin-right: 12rpx;
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #2D2A26;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.todo-done .todo-title {
+  color: #A39B93;
+  text-decoration: line-through;
+  font-weight: 500;
+}
+
+.todo-content {
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  color: #6F6A63;
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.todo-done .todo-content {
+  color: #A39B93;
+}
+
+.todo-meta {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #9A938C;
+  line-height: 1.65;
+}
+
+.todo-meta .meta-overdue {
+  color: #D9484D;
+  font-weight: 600;
+}
+
+.todo-created {
+  color: #B0A79E;
+  font-size: 21rpx;
+}
+
+.todo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 14rpx;
+  padding-top: 10rpx;
+  border-top: 2rpx solid #F5F0EB;
+}
+
+.todo-action {
+  padding: 10rpx 18rpx;
+  margin-left: 8rpx;
+  font-size: 24rpx;
+  color: #F2612A;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.todo-action.danger {
+  color: #D9484D;
+}
+
+/* ---------- 消息详情弹层 ---------- */
+.detail-msg-title {
+  font-size: 36rpx;
+  font-weight: 800;
+  color: #2D2A26;
+  line-height: 1.5;
+  word-break: break-word;
+  margin-bottom: 22rpx;
+}
+
+.detail-msg-meta {
+  display: flex;
+  align-items: center;
+  padding-bottom: 22rpx;
+  border-bottom: 2rpx solid #F3EEE8;
+}
+
+.detail-msg-tag {
+  margin-left: auto;
+  flex: none;
+}
+
+.detail-msg-content {
+  margin-top: 24rpx;
+  font-size: 29rpx;
+  line-height: 1.85;
+  color: #3A342E;
+  word-break: break-word;
+}
+
+.detail-read-tip {
+  margin-top: 28rpx;
+  padding: 16rpx 18rpx;
+  border-radius: 16rpx;
+  background: #FAF8F5;
+  color: #A39B93;
+  font-size: 22rpx;
+  line-height: 1.65;
+}
+
+/* ---------- 新增待办弹层 ---------- */
+.required {
+  margin-left: 4rpx;
+  color: #FF6B3D;
+}
+
+.todo-form-error {
+  margin-top: 0;
+  margin-bottom: 20rpx;
+}
+
+.todo-textarea {
+  min-height: 150rpx;
+}
+
+.deadline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.deadline-label {
+  margin-bottom: 0;
+}
+
+.deadline-pickers {
+  display: flex;
+  align-items: center;
+  margin-top: 16rpx;
+}
+
+.deadline-picker {
+  margin-right: 14rpx;
+  padding: 14rpx 24rpx;
+  border-radius: 20rpx;
+  background: #F8F5F1;
+  border: 2rpx solid #F0EAE3;
+  color: #4A4038;
+  font-size: 26rpx;
+  line-height: 1.5;
+  white-space: nowrap;
+}
