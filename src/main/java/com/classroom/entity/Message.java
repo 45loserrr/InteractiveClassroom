@@ -8,7 +8,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-
 @Data
 @TableName("message")
 public class Message {
@@ -28,4 +27,17 @@ public class Message {
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;
+
+    private Long templateId;
+
+    private String bizType;
+
+    private String bizName;
+
+    private String linkType;
+
+    private Long linkId;
+
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private LocalDateTime readTime;
 }

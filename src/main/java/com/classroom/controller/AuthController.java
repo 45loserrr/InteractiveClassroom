@@ -34,7 +34,7 @@ public class AuthController {
     @PreAuthorize("permitAll()")
     @PostMapping("/login")
     public Result login(@Valid @RequestBody LoginRequest body, HttpServletRequest request) {
-        return authService.login(body, request.getRemoteAddr());
+        return authService.login(body, request.getRemoteAddr(), request.getHeader("User-Agent"));
     }
 
     @Operation(summary = "退出登录")

@@ -8,7 +8,6 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-
 @Data
 @TableName("login_log")
 public class LoginLog {
@@ -23,6 +22,10 @@ public class LoginLog {
     private Integer success;
 
     private String ip;
+
+    private String device;
+
+    private String location;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime loginTime;

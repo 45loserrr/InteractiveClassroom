@@ -61,10 +61,15 @@ public class TodoController {
         }
         long total = nz(todoMapper.selectCount(new QueryWrapper<Todo>().eq("user_id", me.userId())));
         long done = nz(todoMapper.selectCount(new QueryWrapper<Todo>().eq("user_id", me.userId()).eq("status", 1)));
+        long overdue = nz(todoMapper.selectCount(new QueryWrapper<Todo>().eq("user_id", me.userId())
+                .eq("status", 0).isNotNull("deadline").lt("deadline", LocalDateTime.now())));
+        double doneRate = total == 0 ? 0.0 : Math.round(done * 1000.0 / total) / 10.0;
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("total", total);
         data.put("done", done);
         data.put("undone", total - done);
+        data.put("doneRate", doneRate);
+        data.put("overdue", overdue);
         return Result.ok(data);
     }
 

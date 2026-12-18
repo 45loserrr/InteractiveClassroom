@@ -33,6 +33,10 @@ public class AuthService {
     }
 
     public Result login(LoginRequest req, String remoteAddr) {
+        return login(req, remoteAddr, null);
+    }
+
+    public Result login(LoginRequest req, String remoteAddr, String userAgent) {
         String username = req.username() == null ? "" : req.username().trim();
         String password = req.password() == null ? "" : req.password();
 
@@ -40,23 +44,41 @@ public class AuthService {
             return Result.error("账号和密码不能为空");
         }
 
+        String ip = LoginSecuritySupport.normalizeIp(remoteAddr);
+        String device = LoginSecuritySupport.describeDevice(userAgent);
+        String location = LoginSecuritySupport.locate(ip);
+
         QueryWrapper<User> wrapper = new QueryWrapper<>();
         wrapper.eq("username", username);
         wrapper.eq("password", password);
         User dbUser = userMapper.selectOne(wrapper);
 
         if (dbUser == null) {
-            saveLoginLog(null, username, 0, remoteAddr);
+            saveLoginLog(null, username, 0, ip, device, location);
             return Result.error("账号或密码错误");
         }
         if (dbUser.getStatus() != null && dbUser.getStatus() == 0) {
-            saveLoginLog(dbUser.getId(), username, 0, remoteAddr);
+            saveLoginLog(dbUser.getId(), username, 0, ip, device, location);
             return Result.error("账号已被禁用，请联系老师");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if (dbUser.getAccountExpireTime() != null && !now.isBefore(dbUser.getAccountExpireTime())) {
+            saveLoginLog(dbUser.getId(), username, 0, ip, device, location);
+            return Result.error("账号已过期，请联系老师");
+        }
+        if (!LoginSecuritySupport.allows(dbUser.getLoginWhitelist(), ip)) {
+            saveLoginLog(dbUser.getId(), username, 0, ip, device, location);
+            return Result.error("当前网络不在登录白名单内");
         }
 
         String token = UUID.randomUUID().toString().replace("-", "");
+        User update = new User();
+        update.setId(dbUser.getId());
+        update.setLastLoginTime(now);
+        update.setLastLoginIp(ip.isEmpty() ? null : ip);
+        userMapper.updateById(update);
         sessionRegistry.login(token, dbUser);
-        saveLoginLog(dbUser.getId(), username, 1, remoteAddr);
+        saveLoginLog(dbUser.getId(), username, 1, ip, device, location);
 
         Map<String, Object> data = new HashMap<>();
         data.put("token", token);
@@ -105,11 +127,15 @@ public class AuthService {
             realName = username;
         }
 
+        LocalDateTime now = LocalDateTime.now();
         User newUser = new User();
         newUser.setUsername(username);
         newUser.setPassword(password);
         newUser.setRole(role);
         newUser.setRealName(realName);
+        newUser.setStatus(1);
+        newUser.setCreateTime(now);
+        newUser.setPwdUpdateTime(now);
         userMapper.insert(newUser);
 
         return Result.ok("注册成功", null);
@@ -161,17 +187,20 @@ public class AuthService {
         User update = new User();
         update.setId(dbUser.getId());
         update.setPassword(newPassword);
+        update.setPwdUpdateTime(LocalDateTime.now());
         userMapper.updateById(update);
         return Result.ok("密码修改成功", null);
     }
 
-    private void saveLoginLog(Long userId, String username, int success, String remoteAddr) {
+    private void saveLoginLog(Long userId, String username, int success, String ip, String device, String location) {
         try {
             LoginLog log = new LoginLog();
             log.setUserId(userId);
             log.setUsername(username);
             log.setSuccess(success);
-            log.setIp(remoteAddr);
+            log.setIp(ip == null || ip.isBlank() ? null : ip);
+            log.setDevice(device);
+            log.setLocation(location);
             log.setLoginTime(LocalDateTime.now());
             loginLogMapper.insert(log);
         } catch (Exception ignored) {
