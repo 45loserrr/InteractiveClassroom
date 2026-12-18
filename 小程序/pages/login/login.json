@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "登录",
+  "navigationBarBackgroundColor": "#E9EEF5",
+  "navigationBarTextStyle": "black",
+  "backgroundColor": "#E9EEF5",
+  "enablePullDownRefresh": false
+}

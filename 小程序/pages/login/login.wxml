@@ -1,0 +1,51 @@
+<view class="login-page">
+  <view class="login-card">
+    <view class="login-title">移动互动课堂</view>
+    <view class="login-subtitle">登录后开始上课</view>
+
+    <view wx:if="{{error}}" class="login-error">{{error}}</view>
+
+    <view class="form-row">
+      <view class="form-label">账号</view>
+      <input
+        class="login-input"
+        placeholder="请输入账号"
+        placeholder-class="login-ph"
+        value="{{username}}"
+        maxlength="30"
+        confirm-type="next"
+        bindinput="onUsernameInput"
+      />
+    </view>
+
+    <view class="form-row">
+      <view class="form-label">密码</view>
+      <view class="pwd-row">
+        <input
+          class="login-input"
+          placeholder="请输入密码"
+          placeholder-class="login-ph"
+          password="{{!showPassword}}"
+          value="{{password}}"
+          maxlength="30"
+          confirm-type="done"
+          bindinput="onPasswordInput"
+          bindconfirm="submitLogin"
+        />
+        <view class="pwd-toggle" bindtap="togglePassword">{{showPassword ? '隐藏' : '显示'}}</view>
+      </view>
+    </view>
+
+    <button class="login-btn" loading="{{loading}}" disabled="{{loading || checking}}" bindtap="submitLogin">
+      {{loading ? '登录中…' : '登 录'}}
+    </button>
+
+    <view class="login-demo">演示账号：stu01 / stu06，密码 123456</view>
+  </view>
+
+  <view class="login-footer">移动互动课堂 · 学生端</view>
+
+  <view wx:if="{{checking}}" class="checking-mask">
+    <view class="checking-box">正在恢复登录状态…</view>
+  </view>
+</view>

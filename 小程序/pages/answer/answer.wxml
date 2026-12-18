@@ -1,0 +1,277 @@
+<view class="page answer-page">
+  <view class="page-title">课堂答题</view>
+  <view class="class-strip" bindtap="goCheckin">
+    <view class="class-strip-left">
+      <view class="class-dot"></view>
+      <view class="class-strip-text">
+        <view class="class-strip-label">当前课堂</view>
+        <view class="class-strip-name">{{classroom.name}}</view>
+      </view>
+    </view>
+    <view class="class-strip-action">切换课堂 ›</view>
+  </view>
+
+  <view class="tabs">
+    <view class="tab-item {{activeTab === 'answer' ? 'active' : ''}}" data-tab="answer" bindtap="switchTab">
+      答题<text class="tab-count">{{exercises.length}}</text>
+    </view>
+    <view class="tab-item {{activeTab === 'record' ? 'active' : ''}}" data-tab="record" bindtap="switchTab">
+      我的记录<text class="tab-count">{{recordSummary.total}}</text>
+    </view>
+    <view class="tab-item {{activeTab === 'wrong' ? 'active' : ''}}" data-tab="wrong" bindtap="switchTab">
+      错题本<text class="tab-count">{{wrong.length}}</text>
+    </view>
+  </view>
+
+  
+  <view wx:if="{{activeTab === 'answer'}}" class="tab-panel">
+    <view class="panel-head">
+      <view class="panel-head-left">
+        <view class="panel-title">课堂题目</view>
+        <view class="panel-sub">{{classroom.name}} · 共 {{exercises.length}} 题 · 每题只能提交一次</view>
+      </view>
+      <view class="panel-refresh" bindtap="refreshAll">刷新</view>
+    </view>
+
+    <view wx:if="{{exercisesLoading}}" class="state-panel">
+      <view class="loading-row"><view class="spinner"></view><text>正在加载课堂题目…</text></view>
+    </view>
+
+    <view wx:elif="{{exercisesError}}" class="state-panel">
+      <view class="error-state">
+        <view class="error-icon"></view>
+        <view class="error-title">题目加载失败</view>
+        <view class="error-desc">{{exercisesError}}</view>
+        <view class="error-action"><view class="btn btn-ghost btn-sm" bindtap="retryExercises">重新加载</view></view>
+      </view>
+    </view>
+
+    <view wx:elif="{{!exercises.length}}" class="state-panel">
+      <view class="empty-state">
+        <view class="empty-icon"></view>
+        <view class="empty-title">老师还没有发题</view>
+        <view class="empty-desc">当前课堂「{{classroom.name}}」暂无题目，请稍后再来或切换课堂。</view>
+        <view class="empty-action"><view class="btn btn-ghost btn-sm" bindtap="goCheckin">切换课堂</view></view>
+      </view>
+    </view>
+
+    <block wx:else>
+      <view
+        wx:for="{{exercises}}"
+        wx:key="id"
+        class="card q-card fade-up"
+      >
+        <view class="q-head">
+          <view class="q-index">第 {{index + 1}} 题</view>
+          <view class="q-tags">
+            <text wx:if="{{item.diffLabel}}" class="tag tag-muted">{{item.diffLabel}}</text>
+            <text wx:if="{{item.result}}" class="tag {{item.result.correct ? 'tag-success' : 'tag-danger'}} q-state-tag">{{item.result.correct ? '已答对' : '已答错'}}</text>
+            <text wx:elif="{{item.locked}}" class="tag tag-muted q-state-tag">已答过</text>
+          </view>
+        </view>
+        <view class="q-title">{{item.title}}</view>
+
+        <view class="q-options">
+          <view
+            wx:for="{{item.optionsList}}"
+            wx:for-item="opt"
+            wx:key="value"
+            class="option {{item.selected === opt.value && !item.result && !item.locked ? 'option-selected' : ''}} {{item.result && item.result.rightAnswer === opt.value ? 'option-correct' : ''}} {{item.result && item.result.chooseOption === opt.value && !item.result.correct ? 'option-wrong' : ''}} {{item.locked ? 'option-locked' : ''}}"
+            data-qid="{{item.id}}"
+            data-value="{{opt.value}}"
+            bindtap="chooseOption"
+          >
+            <view class="option-letter">{{opt.value}}</view>
+            <view class="option-text">{{opt.text}}</view>
+            <view wx:if="{{item.result && item.result.rightAnswer === opt.value}}" class="option-mark ok"></view>
+            <view wx:elif="{{item.result && item.result.chooseOption === opt.value && !item.result.correct}}" class="option-mark bad"></view>
+            <view wx:elif="{{!item.result && !item.locked && item.selected === opt.value}}" class="option-mark sel"></view>
+          </view>
+        </view>
+
+        <view wx:if="{{item.result}}" class="q-result {{item.result.correct ? 'q-result-ok' : 'q-result-bad'}}">
+          <view class="q-result-title">
+            <text class="q-result-icon">{{item.result.correct ? '' : ''}}</text>
+            <text>{{item.result.correct ? '回答正确' : '回答错误'}}</text>
+            <text wx:if="{{!item.result.correct}}" class="q-result-right">正确答案：{{item.result.rightLabel}}</text>
+          </view>
+          <view class="q-result-meta">你的选择：{{item.result.chooseLabel}}</view>
+          <view wx:if="{{item.result.analysis}}" class="q-analysis">
+            <view class="q-analysis-label">解析</view>
+            <view class="q-analysis-text">{{item.result.analysis}}</view>
+          </view>
+        </view>
+
+        <view wx:if="{{item.note}}" class="q-note">
+          <text class="q-note-icon">!</text><text>{{item.note}}</text>
+        </view>
+
+        <view wx:if="{{!item.result && !item.locked}}" class="q-hint">
+          {{item.selected ? '已选择 ' + item.selected + '，点击提交作答' : '请选择一个选项后提交'}}
+        </view>
+        <view wx:if="{{item.locked}}" class="q-hint">这道题你之前已经答过了，可在“我的记录”中查看。</view>
+
+        <button
+          wx:if="{{!item.result && !item.locked}}"
+          class="btn btn-primary btn-block q-submit"
+          loading="{{submittingId === item.id}}"
+          disabled="{{submittingId > 0 || !item.selected}}"
+          data-qid="{{item.id}}"
+          bindtap="submitAnswer"
+        >{{submittingId === item.id ? '提交中…' : '提交答案'}}</button>
+      </view>
+    </block>
+  </view>
+
+  
+  <view wx:if="{{activeTab === 'record'}}" class="tab-panel">
+    <view wx:if="{{recordLoading}}" class="state-panel">
+      <view class="loading-row"><view class="spinner"></view><text>正在加载答题记录…</text></view>
+    </view>
+
+    <view wx:elif="{{recordError}}" class="state-panel">
+      <view class="error-state">
+        <view class="error-icon"></view>
+        <view class="error-title">答题记录加载失败</view>
+        <view class="error-desc">{{recordError}}</view>
+        <view class="error-action"><view class="btn btn-ghost btn-sm" bindtap="retryRecords">重新加载</view></view>
+      </view>
+    </view>
+
+    <view wx:elif="{{!records.length}}" class="state-panel">
+      <view class="empty-state">
+        <view class="empty-icon"></view>
+        <view class="empty-title">你还没有答题记录</view>
+        <view class="empty-desc">去“答题”页选择题目提交，作答记录和正确率会显示在这里。</view>
+        <view class="empty-action"><view class="btn btn-primary btn-sm" data-tab="answer" bindtap="switchTab">去答题</view></view>
+      </view>
+    </view>
+
+    <block wx:else>
+      <view class="card summary-card">
+        <view class="summary-top">
+          <view class="summary-info">
+            <view class="summary-title">我的答题成绩</view>
+            <view class="summary-sub">包含课堂答题与在线练习的作答记录</view>
+          </view>
+          <view class="summary-rate">
+            <text class="summary-rate-num">{{recordSummary.rate}}</text>
+            <text class="summary-rate-unit">%</text>
+            <view class="summary-rate-label">正确率</view>
+          </view>
+        </view>
+        <view class="summary-stats">
+          <view class="summary-stat"><text class="summary-stat-num">{{recordSummary.total}}</text><text class="summary-stat-label">共答</text></view>
+          <view class="summary-stat"><text class="summary-stat-num ok">{{recordSummary.correctCount}}</text><text class="summary-stat-label">答对</text></view>
+          <view class="summary-stat"><text class="summary-stat-num bad">{{recordSummary.total - recordSummary.correctCount}}</text><text class="summary-stat-label">答错</text></view>
+        </view>
+        <view class="progress-track summary-progress">
+          <view class="progress-bar green" style="width: {{recordSummary.rate}}%"></view>
+        </view>
+      </view>
+
+      <view
+        wx:for="{{records}}"
+        wx:key="rowKey"
+        class="card rec-card {{item.correct ? 'rec-ok' : 'rec-bad'}}"
+      >
+        <view class="rec-head">
+          <view class="rec-no">记录 {{index + 1}}</view>
+          <text class="tag {{item.correct ? 'tag-success' : 'tag-danger'}}">{{item.correct ? '正确' : '错误'}}</text>
+        </view>
+        <view class="rec-title">{{item.title}}</view>
+        <view class="rec-options">
+          <view
+            wx:for="{{item.optionsList}}"
+            wx:for-item="opt"
+            wx:key="value"
+            class="rec-opt {{item.rightAnswer === opt.value ? 'rec-opt-right' : ''}} {{item.chooseOption === opt.value && !item.correct ? 'rec-opt-wrong' : ''}}"
+          >
+            <text class="rec-opt-letter">{{opt.value}}</text>
+            <text class="rec-opt-text">{{opt.text}}</text>
+          </view>
+        </view>
+        <view class="rec-answer-row">
+          <view class="rec-answer">
+            <text class="rec-answer-label">你的选择</text>
+            <text class="rec-answer-val {{item.correct ? 'ok' : 'bad'}}">{{item.chooseLabel}}</text>
+          </view>
+          <view class="rec-answer">
+            <text class="rec-answer-label">正确答案</text>
+            <text class="rec-answer-val ok">{{item.rightLabel}}</text>
+          </view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  
+  <view wx:if="{{activeTab === 'wrong'}}" class="tab-panel">
+    <view class="panel-head">
+      <view class="panel-head-left">
+        <view class="panel-title">当前课堂错题本</view>
+        <view class="panel-sub">{{classroom.name}} · 共 {{wrong.length}} 道错题</view>
+      </view>
+      <view class="panel-refresh" bindtap="retryWrong">刷新</view>
+    </view>
+
+    <view wx:if="{{wrongLoading}}" class="state-panel">
+      <view class="loading-row"><view class="spinner"></view><text>正在加载错题本…</text></view>
+    </view>
+
+    <view wx:elif="{{wrongError}}" class="state-panel">
+      <view class="error-state">
+        <view class="error-icon"></view>
+        <view class="error-title">错题本加载失败</view>
+        <view class="error-desc">{{wrongError}}</view>
+        <view class="error-action"><view class="btn btn-ghost btn-sm" bindtap="retryWrong">重新加载</view></view>
+      </view>
+    </view>
+
+    <view wx:elif="{{!wrong.length}}" class="state-panel">
+      <view class="empty-state">
+        <view class="empty-icon"></view>
+        <view class="empty-title">当前课堂没有错题</view>
+        <view class="empty-desc">答错的题目会自动收进这里。继续保持，认真对待每一道题！</view>
+        <view class="empty-action"><view class="btn btn-ghost btn-sm" data-tab="answer" bindtap="switchTab">去答题</view></view>
+      </view>
+    </view>
+
+    <block wx:else>
+      <view
+        wx:for="{{wrong}}"
+        wx:key="rowKey"
+        class="card rec-card rec-bad fade-up"
+      >
+        <view class="rec-head">
+          <view class="rec-no">错题 {{index + 1}}</view>
+          <text class="tag tag-danger">答错</text>
+        </view>
+        <view class="rec-title">{{item.title}}</view>
+        <view class="rec-options">
+          <view
+            wx:for="{{item.optionsList}}"
+            wx:for-item="opt"
+            wx:key="value"
+            class="rec-opt {{item.rightAnswer === opt.value ? 'rec-opt-right' : ''}} {{item.chooseOption === opt.value ? 'rec-opt-wrong' : ''}}"
+          >
+            <text class="rec-opt-letter">{{opt.value}}</text>
+            <text class="rec-opt-text">{{opt.text}}</text>
+          </view>
+        </view>
+        <view class="rec-answer-row">
+          <view class="rec-answer">
+            <text class="rec-answer-label">你的选择</text>
+            <text class="rec-answer-val bad">{{item.chooseLabel}}</text>
+          </view>
+          <view class="rec-answer">
+            <text class="rec-answer-label">正确答案</text>
+            <text class="rec-answer-val ok">{{item.rightLabel}}</text>
+          </view>
+        </view>
+      </view>
+    </block>
+  </view>
+
+  <view class="page-footer-tip">课堂答题记录与错题本按当前课堂整理 · 下拉可刷新</view>
+</view>

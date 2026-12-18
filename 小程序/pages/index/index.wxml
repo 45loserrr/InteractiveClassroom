@@ -1,0 +1,103 @@
+<view class="page home-page">
+  <view class="page-head">
+    <view class="page-title">首页</view>
+    <view class="page-desc">{{greeting}}，{{displayName}} · {{today}}</view>
+  </view>
+
+  <view class="card class-card">
+    <view class="class-card-label">当前课堂</view>
+    <view class="class-card-main">
+      <text class="class-card-name">{{classroom.name}}</text>
+      <text class="tag tag-info" wx:if="{{classroom.code}}">口令 {{classroom.code}}</text>
+    </view>
+    <view class="class-card-actions">
+      <view class="btn btn-sm" bindtap="copyCode">复制口令</view>
+      <view class="btn btn-primary btn-sm" bindtap="goCheckin">进入签到</view>
+      <view class="btn btn-ghost btn-sm" bindtap="goCheckin">切换课堂</view>
+    </view>
+  </view>
+
+  <view wx:if="{{!loaded}}" class="loading-row">
+    <view class="spinner"></view>
+    <text>正在加载学习数据…</text>
+  </view>
+
+  <block wx:else>
+    <view class="card overview">
+      <view class="overview-item" bindtap="goCheckin">
+        <view class="overview-num">{{stats.total}}</view>
+        <view class="overview-label">已签到课堂</view>
+      </view>
+      <view class="overview-divider"></view>
+      <view class="overview-item" bindtap="goCheckin">
+        <view class="overview-num">{{stats.monthCount}}</view>
+        <view class="overview-label">本月签到</view>
+      </view>
+      <view class="overview-divider"></view>
+      <view class="overview-item" bindtap="goMessages">
+        <view class="overview-num {{unread > 0 ? 'warn' : ''}}">{{unread}}</view>
+        <view class="overview-label">未读消息</view>
+      </view>
+      <view class="overview-divider"></view>
+      <view class="overview-item" bindtap="goMessages">
+        <view class="overview-num {{todoUndone > 0 ? 'warn' : ''}}">{{todoUndone}}</view>
+        <view class="overview-label">待办未完成</view>
+      </view>
+    </view>
+
+    <view wx:if="{{loadError}}" class="banner banner-error home-error">
+      <text class="banner-icon">!</text>
+      <text class="banner-text">{{loadError}}</text>
+    </view>
+
+    <view wx:if="{{notices.length}}" class="card notice-card">
+      <view class="notice-head">通告</view>
+      <view
+        wx:for="{{notices}}"
+        wx:key="id"
+        class="notice-row"
+        data-index="{{index}}"
+        bindtap="openNotice"
+      >
+        <view class="notice-main">
+          <text wx:if="{{item.pinned}}" class="tag tag-info notice-pin">置顶</text>
+          <text class="notice-title">{{item.title}}</text>
+        </view>
+        <view class="notice-time">{{item.publishTime}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{stats.lastTime}}" class="card last-checkin" bindtap="goCheckin">
+      <view class="last-info">
+        <view class="last-title">最近签到 · {{stats.lastClassroomName || '课堂'}}</view>
+        <view class="last-time">{{stats.lastTime}}</view>
+      </view>
+      <view class="last-arrow">签到记录</view>
+    </view>
+
+    <view class="section-head">
+      <view class="section-title">功能入口</view>
+    </view>
+
+    <view class="module-grid">
+      <view
+        wx:for="{{modules}}"
+        wx:key="key"
+        class="module-card"
+        data-key="{{item.key}}"
+        bindtap="goModule"
+      >
+        <view class="module-title-row">
+          <text class="module-title">{{item.title}}</text>
+          <text wx:if="{{item.badge}}" class="module-badge {{item.badgeTone || 'orange'}}">{{item.badge}}</text>
+        </view>
+        <view class="module-desc">{{item.desc}}</view>
+      </view>
+    </view>
+
+    <view class="home-tip">
+      <view class="home-tip-title">提示</view>
+      <view class="home-tip-text">演示账号 stu01 / stu06，密码 123456；签到口令 DEMO01。教师端请使用 PC 网页。</view>
+    </view>
+  </block>
+</view>

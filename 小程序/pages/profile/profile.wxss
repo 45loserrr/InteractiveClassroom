@@ -1,0 +1,143 @@
+.profile-page {
+  padding-bottom: 60rpx;
+}
+
+.profile-info {
+  padding: 28rpx 24rpx;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  padding-bottom: 22rpx;
+  margin-bottom: 6rpx;
+  border-bottom: 2rpx solid #EEEEEE;
+}
+
+.profile-avatar {
+  flex: none;
+  width: 88rpx;
+  height: 88rpx;
+  margin-right: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #E8F0FE;
+  color: #1A73E8;
+  font-size: 40rpx;
+  font-weight: 600;
+}
+
+.profile-name {
+  color: #333333;
+  font-size: 36rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.profile-sub {
+  margin-top: 2rpx;
+  color: #888888;
+  font-size: 24rpx;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 72rpx;
+  border-bottom: 2rpx dashed #E5EAF0;
+  color: #333333;
+  font-size: 28rpx;
+}
+
+.info-row:last-child {
+  border-bottom: none;
+}
+
+.info-label {
+  color: #6B7785;
+}
+
+.info-value {
+  font-weight: 600;
+  text-align: right;
+  word-break: break-all;
+}
+
+.password-card {
+  padding: 24rpx;
+}
+
+.password-tip {
+  margin: 8rpx 0 20rpx;
+  color: #888888;
+  font-size: 24rpx;
+}
+
+.form-row {
+  margin-bottom: 20rpx;
+}
+
+.form-label {
+  margin-bottom: 8rpx;
+  color: #444444;
+  font-size: 26rpx;
+}
+
+.pwd-input {
+  width: 100%;
+  height: 72rpx;
+  padding: 0 18rpx;
+  border: 2rpx solid #CCCCCC;
+  border-radius: 8rpx;
+  background: #FFFFFF;
+  color: #333333;
+  font-size: 28rpx;
+}
+
+.input-ph {
+  color: #999999;
+}
+
+.pwd-error {
+  margin: 0 0 14rpx;
+  padding: 14rpx 18rpx;
+  border: 2rpx solid #F3C2C2;
+  border-radius: 8rpx;
+  background: #FFF0F0;
+  color: #A33333;
+  font-size: 25rpx;
+}
+
+.pwd-message {
+  margin: 0 0 14rpx;
+  padding: 14rpx 18rpx;
+  border: 2rpx solid #BFE8C8;
+  border-radius: 8rpx;
+  background: #EEFAF1;
+  color: #256D36;
+  font-size: 25rpx;
+}
+
+.pwd-button {
+  width: 100%;
+  margin-top: 4rpx;
+}
+
+.logout-button {
+  width: 100%;
+  height: 76rpx;
+  margin-top: 8rpx;
+  border: 2rpx solid #CCCCCC;
+  border-radius: 8rpx;
+  background: #F5F5F5;
+  color: #333333;
+  font-size: 28rpx;
+  line-height: 76rpx;
+}
+
+.logout-button::after {
+  border: none;
+}

@@ -1,0 +1,143 @@
+.login-page {
+  min-height: 100vh;
+  padding: 120rpx 40rpx 48rpx;
+  background: #E9EEF5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.login-card {
+  width: 100%;
+  padding: 52rpx 44rpx 40rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #DDDDDD;
+  border-radius: 12rpx;
+}
+
+.login-title {
+  color: #1A4F9C;
+  font-size: 44rpx;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.login-subtitle {
+  margin: 8rpx 0 40rpx;
+  color: #777777;
+  font-size: 26rpx;
+  text-align: center;
+}
+
+.login-error {
+  margin-bottom: 24rpx;
+  padding: 18rpx 20rpx;
+  color: #A33333;
+  background: #FFF0F0;
+  border: 2rpx solid #F3C2C2;
+  border-radius: 8rpx;
+  font-size: 25rpx;
+  line-height: 1.6;
+}
+
+.form-row {
+  margin-bottom: 26rpx;
+}
+
+.form-label {
+  margin-bottom: 10rpx;
+  color: #444444;
+  font-size: 28rpx;
+}
+
+.login-input {
+  width: 100%;
+  height: 76rpx;
+  padding: 0 20rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #CCCCCC;
+  border-radius: 8rpx;
+  color: #333333;
+  font-size: 28rpx;
+}
+
+.login-ph {
+  color: #999999;
+}
+
+.pwd-row {
+  display: flex;
+  align-items: center;
+  border: 2rpx solid #CCCCCC;
+  border-radius: 8rpx;
+  background: #FFFFFF;
+}
+
+.pwd-row .login-input {
+  flex: 1;
+  border: none;
+  border-radius: 0;
+}
+
+.pwd-toggle {
+  flex: none;
+  padding: 0 20rpx;
+  color: #1A73E8;
+  font-size: 25rpx;
+}
+
+.login-btn {
+  width: 100%;
+  height: 80rpx;
+  margin-top: 8rpx;
+  background: #1A73E8;
+  color: #FFFFFF;
+  border-radius: 8rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  line-height: 80rpx;
+}
+
+.login-btn::after {
+  border: none;
+}
+
+.login-btn[disabled] {
+  opacity: 0.6;
+}
+
+.login-demo {
+  margin-top: 28rpx;
+  color: #888888;
+  font-size: 23rpx;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.login-footer {
+  margin-top: 40rpx;
+  color: #777777;
+  font-size: 23rpx;
+}
+
+.checking-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.checking-box {
+  padding: 20rpx 28rpx;
+  background: #FFFFFF;
+  border: 2rpx solid #DDDDDD;
+  border-radius: 8rpx;
+  color: #666666;
+  font-size: 26rpx;
+}

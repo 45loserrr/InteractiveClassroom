@@ -1,0 +1,47 @@
+<view class="page profile-page">
+  <view class="page-title">个人中心</view>
+
+  <view class="card profile-info">
+    <view class="profile-head">
+      <view class="profile-avatar">{{avatarText}}</view>
+      <view class="profile-main">
+        <view class="profile-name">{{displayName}}</view>
+        <view class="profile-sub">学生账号</view>
+      </view>
+    </view>
+    <view class="info-row">
+      <text class="info-label">登录账号</text>
+      <text class="info-value">{{user.userName}}</text>
+    </view>
+    <view class="info-row">
+      <text class="info-label">真实姓名</text>
+      <text class="info-value">{{displayName}}</text>
+    </view>
+    <view class="info-row">
+      <text class="info-label">账号角色</text>
+      <text class="info-value">学生</text>
+    </view>
+  </view>
+
+  <view class="card password-card">
+    <view class="card-title">修改密码</view>
+    <view class="muted password-tip">新密码 6–20 位，修改后请用新密码登录。</view>
+    <view class="form-row">
+      <view class="form-label">原密码</view>
+      <input class="pwd-input" password="{{true}}" value="{{oldPassword}}" placeholder="请输入原密码" placeholder-class="input-ph" bindinput="onOldInput" />
+    </view>
+    <view class="form-row">
+      <view class="form-label">新密码</view>
+      <input class="pwd-input" password="{{true}}" value="{{newPassword}}" placeholder="请输入新密码" placeholder-class="input-ph" bindinput="onNewInput" />
+    </view>
+    <view class="form-row">
+      <view class="form-label">确认新密码</view>
+      <input class="pwd-input" password="{{true}}" value="{{confirmPassword}}" placeholder="请再次输入新密码" placeholder-class="input-ph" bindinput="onConfirmInput" />
+    </view>
+    <view wx:if="{{pwdError}}" class="pwd-error">{{pwdError}}</view>
+    <view wx:if="{{pwdMessage}}" class="pwd-message">{{pwdMessage}}</view>
+    <button class="btn btn-primary pwd-button" loading="{{pwdSaving}}" disabled="{{pwdSaving}}" bindtap="submitPassword">{{pwdSaving ? '保存中…' : '保存新密码'}}</button>
+  </view>
+
+  <button class="logout-button" loading="{{loggingOut}}" disabled="{{loggingOut}}" bindtap="logoutTap">{{loggingOut ? '正在退出…' : '退出登录'}}</button>
+</view>
