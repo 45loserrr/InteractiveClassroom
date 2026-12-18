@@ -33,9 +33,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/exercise")
+@Tag(name = "题库管理", description = "题目发布、维护、复制与统计")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class ExerciseController {
 
     
@@ -67,6 +72,8 @@ public class ExerciseController {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Operation(summary = "发布题目")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping
     public Result publish(@RequestBody Exercise exercise, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -104,6 +111,8 @@ public class ExerciseController {
     }
 
     
+    @Operation(summary = "查询课堂题目")
+    @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/list")
     public Result list(@RequestParam(required = false) Long classroomId) {
         if (classroomId == null) {
@@ -132,6 +141,8 @@ public class ExerciseController {
     }
 
     
+    @Operation(summary = "查询个人题库")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/bank")
     public Result bank(@RequestParam(required = false) Long teacherId,
                        @RequestParam(required = false) Long classroomId,
@@ -212,6 +223,8 @@ public class ExerciseController {
         return Result.ok(data);
     }
 
+    @Operation(summary = "修改题目")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
     public Result update(@PathVariable Long id,
                          @RequestParam(required = false) Long teacherId,
@@ -248,6 +261,8 @@ public class ExerciseController {
         return Result.ok("修改成功", data);
     }
 
+    @Operation(summary = "删除题目")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/{id}")
     @Transactional(rollbackFor = Exception.class)
     public Result delete(@PathVariable Long id,
@@ -290,6 +305,8 @@ public class ExerciseController {
         return Result.ok("删除成功", data);
     }
 
+    @Operation(summary = "复制题目到课堂")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/copy")
     @Transactional(rollbackFor = Exception.class)
     public Result copy(@RequestBody Map<String, Object> body, HttpServletRequest request) {
@@ -367,6 +384,8 @@ public class ExerciseController {
     }
 
     
+    @Operation(summary = "导出题库")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
     public void export(@RequestParam(required = false) Long classroomId,
                        @RequestParam(required = false) String keyword,
@@ -460,6 +479,8 @@ public class ExerciseController {
     }
 
     
+    @Operation(summary = "查看题目统计")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/stats")
     public Result stats(@RequestParam(required = false) Long classroomId, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);

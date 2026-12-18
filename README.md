@@ -1,11 +1,19 @@
 # 移动互动课堂系统
 
-一个用于期末大作业的极简课堂互动系统：老师建课、发题，学生签到、答题，大屏看统计，最后导出数据。
+一个用于期末大作业的课堂互动系统：老师建课、发题，学生签到、答题，大屏看统计，最后导出数据。
 
-> 没有微服务、没有 Redis、没有 Vue、没有 Node.js、没有 JWT。
-> 就是 Spring Boot + MySQL + 原生 HTML/CSS/JS，一个 jar 跑起来。
+当前版本后端为自建 Spring Boot + MyBatis-Plus + MySQL，使用 Redis 保存登录会话；教师/管理端为 Vue3 + Element Plus（`frontend/`）；学生端为微信小程序（`../小程序/`）。
 
-> 当前状态（2026-11-25）：M1–M5 的代码已经合并到本地，建课、签到、发题、答题、大屏、报表可以串起来跑；下面的人员分工和开发要求保留作记录。
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+mvn -DskipTests package
+java -jar target/classroom-1.0.0.jar --server.port=8081
+```
+
+访问 `http://localhost:8081/index.html`，教师账号 `teacher / 123456`；接口文档 `http://localhost:8081/swagger-ui.html`。运行需要 MySQL 3307 的 `classroom` 库和本机 6379 端口的 Redis。`frontend/dist` 已复制到 `src/main/resources/static`，改前端后要重新构建并复制。
 
 ## 一、技术栈
 

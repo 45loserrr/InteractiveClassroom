@@ -1,0 +1,11 @@
+:root {
+  --el-color-primary: #1a73e8;
+  --el-color-primary-light-3: #5f9def;
+  --el-color-primary-light-5: #8db9f4;
+  --el-color-primary-light-7: #bad5f9;
+  --el-color-primary-light-8: #d1e3fa;
+  --el-color-primary-light-9: #e8f1fd;
+  --el-color-primary-dark-2: #155cba;
+  --el-font-family: "Microsoft YaHei", Arial, sans-serif;
+  --el-border-radius-base: 4px;
+}

@@ -26,13 +26,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
-        registry.addRedirectViewController("/teacher", "/teacher/home.html");
-        registry.addRedirectViewController("/teacher/", "/teacher/home.html");
-        registry.addRedirectViewController("/student", "/student/join.html");
-        registry.addRedirectViewController("/student/", "/student/join.html");
-        registry.addRedirectViewController("/screen", "/screen/index.html");
-        registry.addRedirectViewController("/screen/", "/screen/index.html");
-        registry.addRedirectViewController("/report", "/report/index.html");
-        registry.addRedirectViewController("/report/", "/report/index.html");
+        registry.addRedirectViewController("/teacher", "/index.html");
+        registry.addRedirectViewController("/teacher/", "/index.html");
+        registry.addRedirectViewController("/student", "/index.html");
+        registry.addRedirectViewController("/student/", "/index.html");
+        registry.addRedirectViewController("/screen", "/index.html");
+        registry.addRedirectViewController("/screen/", "/index.html");
+        registry.addRedirectViewController("/report", "/index.html");
+        registry.addRedirectViewController("/report/", "/index.html");
     }
 }

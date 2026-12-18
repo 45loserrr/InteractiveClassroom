@@ -26,9 +26,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/screen")
+@Tag(name = "课堂大屏", description = "大屏统计与竞赛队伍管理")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class ScreenController {
 
     @Autowired private ClassroomMapper classroomMapper;  // M2 课堂
@@ -39,6 +44,8 @@ public class ScreenController {
     @Autowired private CompTeamMapper   compTeamMapper;   // M5 竞赛队伍
 
     // 一、大屏原有统计（保持原样，前端继续用）
+    @Operation(summary = "查看大屏统计")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/stats")
     public Result stats(@RequestParam Long classroomId) {
         Classroom classroom = classroomMapper.selectById(classroomId);
@@ -124,6 +131,8 @@ public class ScreenController {
     }
 
     // 二、竞赛队伍增删改查
+    @Operation(summary = "查询竞赛队伍排名")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/teams")
     public Result teams(@RequestParam Long classroomId) {
         // 队员答对题数相加得到队伍得分
@@ -132,6 +141,8 @@ public class ScreenController {
     }
 
     
+    @Operation(summary = "创建竞赛队伍")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/team")
     public Result createTeam(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -156,6 +167,8 @@ public class ScreenController {
         return Result.ok(team);
     }
 
+    @Operation(summary = "修改竞赛队伍")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/team/{id}")
     public Result updateTeam(@PathVariable Long id, @RequestBody Map<String, Object> body,
                              HttpServletRequest request) {
@@ -180,6 +193,8 @@ public class ScreenController {
         return Result.ok(team);
     }
 
+    @Operation(summary = "删除竞赛队伍")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/team/{id}")
     public Result deleteTeam(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -190,6 +205,8 @@ public class ScreenController {
     }
 
     
+    @Operation(summary = "导出竞赛成绩")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/competition/export", produces = "text/csv;charset=UTF-8")
     public ResponseEntity<byte[]> exportCompetition(@RequestParam Long classroomId,
                                                     HttpServletRequest request) {

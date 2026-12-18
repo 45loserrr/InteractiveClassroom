@@ -15,9 +15,14 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/import")
+@Tag(name = "数据导入", description = "CSV 名单与题库导入任务")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class ImportController {
     private static final List<String> MEMBER_HEADER = List.of("账号", "学号");
     private static final List<String> EXERCISE_HEADER = List.of("题干", "A", "B", "C", "D", "答案", "解析");
@@ -36,6 +41,8 @@ public class ImportController {
         this.json = json;
     }
 
+    @Operation(summary = "上传并导入CSV数据")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/upload")
     @Transactional
     public Result upload(HttpServletRequest request, @RequestParam long classroomId,
@@ -162,6 +169,8 @@ public class ImportController {
         return Result.ok(Map.of("id", id, "total", rows.size(), "success", success.size(), "fail", failures.size()));
     }
 
+    @Operation(summary = "查询导入任务")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/tasks")
     public Result tasks(HttpServletRequest request,
                         @RequestParam(defaultValue = "") String type,
@@ -182,6 +191,8 @@ public class ImportController {
                 """ + order, AuthUtil.user(request).userId(), type, type, status, status, classroomId, classroomId));
     }
 
+    @Operation(summary = "查看导入任务详情")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/detail")
     public Result detail(HttpServletRequest request, @RequestParam long id) {
         Result denied = AuthUtil.requireTeacher(request);

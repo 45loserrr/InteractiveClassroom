@@ -24,10 +24,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /** M3：统计、预览并导出课堂签到与答题数据。 */
 @RestController
 @RequestMapping("/api/report")
+@Tag(name = "教学报表", description = "课堂数据汇总、明细、导出与自定义报表")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class ReportController {
 
     private static final String[] CSV_HEADER = {
@@ -109,6 +114,8 @@ public class ReportController {
         this.jdbcTemplate = new JdbcTemplate(dataSource);
     }
 
+    @Operation(summary = "查看课堂报表汇总")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/summary", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Result> summary(
             HttpServletRequest request,
@@ -137,6 +144,8 @@ public class ReportController {
         }
     }
 
+    @Operation(summary = "查询课堂报表明细")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/list", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Result> list(
             HttpServletRequest request,
@@ -153,6 +162,8 @@ public class ReportController {
         }
     }
 
+    @Operation(summary = "导出课堂报表")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
     public ResponseEntity<?> export(
             HttpServletRequest request,
@@ -177,6 +188,8 @@ public class ReportController {
     }
 
 
+    @Operation(summary = "查询自定义报表")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/custom")
     public Result custom(HttpServletRequest request,
                          @RequestParam(name = "classroomId", required = false) String classroomId,

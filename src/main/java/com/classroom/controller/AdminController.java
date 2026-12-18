@@ -30,9 +30,14 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/admin")
+@Tag(name = "系统管理", description = "用户、登录日志、在线状态与菜单管理")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class AdminController {
 
     @Autowired
@@ -52,6 +57,8 @@ public class AdminController {
 
     // ---------------- 用户管理 ----------------
 
+    @Operation(summary = "查询用户列表")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/users")
     public Result users(@RequestParam(required = false) String keyword,
                         @RequestParam(required = false) String role,
@@ -87,6 +94,8 @@ public class AdminController {
         return Result.ok(data);
     }
 
+    @Operation(summary = "新增用户")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/users")
     public Result addUser(@RequestBody User body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -121,6 +130,8 @@ public class AdminController {
         return Result.ok("添加成功", u.getId());
     }
 
+    @Operation(summary = "修改用户信息")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/users/{id}")
     public Result updateUser(@PathVariable Long id, @RequestBody User body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -158,6 +169,8 @@ public class AdminController {
         return Result.ok("保存成功", null);
     }
 
+    @Operation(summary = "重置用户密码")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/users/{id}/password")
     public Result resetPassword(@PathVariable Long id, @RequestBody User body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -179,6 +192,8 @@ public class AdminController {
         return Result.ok("密码已重置", null);
     }
 
+    @Operation(summary = "删除用户")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/users/{id}")
     public Result deleteUser(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -212,6 +227,8 @@ public class AdminController {
         return Result.ok("已删除", null);
     }
 
+    @Operation(summary = "查询登录日志")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/logs")
     public Result logs(@RequestParam(required = false) String keyword, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -226,6 +243,8 @@ public class AdminController {
         return Result.ok(loginLogMapper.selectList(wrapper));
     }
 
+    @Operation(summary = "查看在线用户")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/online")
     public Result online(HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -235,6 +254,8 @@ public class AdminController {
         return Result.ok(sessionRegistry.onlineData());
     }
 
+    @Operation(summary = "查看系统统计")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/stats")
     public Result stats(HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -263,6 +284,8 @@ public class AdminController {
 
     // ---------------- 菜单管理 ----------------
 
+    @Operation(summary = "查询菜单列表")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/menus")
     public Result menus(HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -274,6 +297,8 @@ public class AdminController {
         return Result.ok(menuMapper.selectList(wrapper));
     }
 
+    @Operation(summary = "新增菜单")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/menus")
     public Result addMenu(@RequestBody Menu body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -294,6 +319,8 @@ public class AdminController {
         return Result.ok("添加成功", m.getId());
     }
 
+    @Operation(summary = "修改菜单")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/menus/{id}")
     public Result updateMenu(@PathVariable Long id, @RequestBody Menu body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -317,6 +344,8 @@ public class AdminController {
         return Result.ok("保存成功", null);
     }
 
+    @Operation(summary = "删除菜单")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/menus/{id}")
     public Result deleteMenu(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);

@@ -16,17 +16,24 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 左侧菜单：GET /api/menu/tree 按登录角色返回菜单，前端渲染左侧导航。
  */
 @RestController
 @RequestMapping("/api/menu")
+@Tag(name = "菜单管理", description = "按登录角色返回可见菜单")
+@PreAuthorize("isAuthenticated()")
 public class MenuController {
 
     @Autowired
     private MenuMapper menuMapper;
 
+    @Operation(summary = "获取当前用户菜单")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/tree")
     public Result tree(HttpServletRequest request) {
         LoginSessionRegistry.SessionUser user = AuthUtil.user(request);

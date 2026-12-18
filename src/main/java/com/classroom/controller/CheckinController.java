@@ -19,9 +19,14 @@ import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/checkin")
+@Tag(name = "课堂签到", description = "学生签到与教师签到记录")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class CheckinController {
     private final CheckinMapper checkinMapper;
     private final UserMapper userMapper;
@@ -36,6 +41,8 @@ public class CheckinController {
         this.attendance = attendance;
     }
 
+    @Operation(summary = "课堂签到")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping
     public Result add(HttpServletRequest request, @RequestBody(required = false) CheckinRequest body) {
         var student = M1Support.student(request);
@@ -45,11 +52,15 @@ public class CheckinController {
         return Result.ok("签到成功", attendance.sign(student, body.code(), body.classroomId()));
     }
 
+    @Operation(summary = "查看我的签到记录")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/my")
     public Result myHistory(HttpServletRequest request) {
         return Result.ok(checkinMapper.selectHistoryByStudentId(M1Support.student(request).userId()));
     }
 
+    @Operation(summary = "查看我的签到统计")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/my/stats")
     public Result myStats(HttpServletRequest request) {
         List<CheckinHistoryRow> records = checkinMapper.selectHistoryByStudentId(M1Support.student(request).userId());
@@ -69,6 +80,8 @@ public class CheckinController {
         return Result.ok(new CheckinStats(records.size(), monthCount, latest.createTime(), latest.classroomName()));
     }
 
+    @Operation(summary = "查询课堂签到记录")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/list")
     public Result list(HttpServletRequest request, @RequestParam(required = false) Long classroomId) {
         classrooms.owned(classroomId, M1Support.teacherId(request));

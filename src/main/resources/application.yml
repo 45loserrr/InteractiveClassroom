@@ -13,6 +13,12 @@ spring:
     # 以后返回时间统一成这个格式
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 0
+      timeout: 3s
 
 mybatis-plus:
   configuration:
@@ -25,3 +31,5 @@ mybatis-plus:
 classroom:
   files:
     directory: ./uploads
+  session:
+    ttl-minutes: 720

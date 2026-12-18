@@ -40,6 +40,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 模块 26：作业发布与批改（M2 陈嘉）。
@@ -62,6 +65,8 @@ import java.util.regex.Pattern;
  */
 @RestController
 @RequestMapping("/api/homework")
+@Tag(name = "作业管理", description = "作业发布、批改与学生提交")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class HomeworkController {
 
     /** 前端可能传 "2026-12-15 23:59:59"、"2026-12-15 23:59"、"2026-12-15T23:59"、"2026-12-15" */
@@ -86,6 +91,8 @@ public class HomeworkController {
 
     // ================================================================ 老师端：发布
 
+    @Operation(summary = "发布作业")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping
     public Result publish(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -174,6 +181,8 @@ public class HomeworkController {
 
     // ================================================================ 老师端：列表
 
+    @Operation(summary = "查询作业列表")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/list")
     public Result list(@RequestParam(required = false) Long classroomId,
                        @RequestParam(required = false) String keyword,
@@ -256,6 +265,8 @@ public class HomeworkController {
     // ================================================================ 老师端：改作业
 
     /** 改标题/截止时间/满分/附件要求。截止时间往后改就是「延长补交」。 */
+    @Operation(summary = "修改作业")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
     public Result update(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -318,6 +329,8 @@ public class HomeworkController {
         return Result.ok(extended ? "已延长截止时间，迟交的同学可以继续提交" : "修改成功", data);
     }
 
+    @Operation(summary = "关闭作业")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/close")
     public Result close(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -336,6 +349,8 @@ public class HomeworkController {
         return Result.ok("已关闭，已提交的作业和成绩都保留", Map.of("id", id, "status", 2));
     }
 
+    @Operation(summary = "重新开放作业")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/reopen")
     public Result reopen(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -354,6 +369,8 @@ public class HomeworkController {
     /**
      * 删作业：只有「一个人都没提交」的作业才允许真删，有人交过只能关闭。
      */
+    @Operation(summary = "删除作业")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/{id}")
     public Result delete(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -378,6 +395,8 @@ public class HomeworkController {
     // ================================================================ 老师端：打回 / 批改
 
     /** 打回重做：状态置 2，学生可以重新提交（成绩先清零，等重交后重新判分）。 */
+    @Operation(summary = "打回作业提交")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/reject")
     public Result reject(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -404,6 +423,8 @@ public class HomeworkController {
     }
 
     /** 批改：老师给分 + 评语。分数为空时不改分，只写评语。 */
+    @Operation(summary = "批改作业")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/grade")
     public Result grade(@PathVariable Long id, @RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -454,6 +475,8 @@ public class HomeworkController {
 
     // ================================================================ 老师端：详情 / 统计
 
+    @Operation(summary = "查看作业详情")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}/detail")
     public Result detail(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -489,6 +512,8 @@ public class HomeworkController {
         return Result.ok(data);
     }
 
+    @Operation(summary = "查看作业统计")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/stats")
     public Result stats(@RequestParam(required = false) Long classroomId, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -585,6 +610,8 @@ public class HomeworkController {
     /**
      * 导出作业数据。type=ledger 作业台账（一行一份作业）；type=score 成绩单（一行一位同学的提交）。
      */
+    @Operation(summary = "导出作业数据")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
     public void export(@RequestParam(required = false) Long classroomId,
                        @RequestParam(required = false) Integer status,
@@ -698,6 +725,8 @@ public class HomeworkController {
     // ================================================================ 学生端
 
     /** 学生能看到自己课堂的作业，以及自己的提交状态。 */
+    @Operation(summary = "查看学生作业列表")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/student/list")
     public Result studentList(@RequestParam(required = false) Long classroomId, HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -762,6 +791,8 @@ public class HomeworkController {
      * 学生提交作业。服务端自动判分：与题目 answer 比对，对了给满分，错了给 0 分。
      * 被打回（status=2）的记录允许覆盖重交。
      */
+    @Operation(summary = "提交作业")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping("/submit")
     @Transactional(rollbackFor = Exception.class)
     public Result submit(@RequestBody Map<String, Object> body, HttpServletRequest request) {

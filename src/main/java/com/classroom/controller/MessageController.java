@@ -25,12 +25,17 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 站内消息：我的消息、未读数、已读、删除；老师可发送消息（全员/指定学生）。
  */
 @RestController
 @RequestMapping("/api/message")
+@Tag(name = "站内消息", description = "消息收发、已读与删除")
+@PreAuthorize("isAuthenticated()")
 public class MessageController {
 
     @Autowired
@@ -41,6 +46,8 @@ public class MessageController {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
+    @Operation(summary = "查看我的消息")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/my")
     public Result my(HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -66,6 +73,8 @@ public class MessageController {
         return Result.ok(data);
     }
 
+    @Operation(summary = "查看未读消息数")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/unread")
     public Result unread(HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -77,6 +86,8 @@ public class MessageController {
         return Result.ok(count == null ? 0 : count);
     }
 
+    @Operation(summary = "标记消息已读")
+    @PreAuthorize("isAuthenticated()")
     @PutMapping("/{id}/read")
     public Result read(@PathVariable Long id, HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -94,6 +105,8 @@ public class MessageController {
         return Result.ok("已标记已读", null);
     }
 
+    @Operation(summary = "全部消息标记已读")
+    @PreAuthorize("isAuthenticated()")
     @PutMapping("/readAll")
     public Result readAll(HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -111,6 +124,8 @@ public class MessageController {
         return Result.ok("全部标记已读", null);
     }
 
+    @Operation(summary = "删除消息")
+    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{id}")
     public Result delete(@PathVariable Long id, HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -126,6 +141,8 @@ public class MessageController {
     }
 
     /** 老师发送消息：{ title, content, toAllStudents: true } 或 { title, content, receiverIds: [2,3] } */
+    @Operation(summary = "发送站内消息")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/send")
     public Result send(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);

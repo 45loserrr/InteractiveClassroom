@@ -22,17 +22,24 @@ import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 待办事项：只操作自己的待办。
  */
 @RestController
 @RequestMapping("/api/todo")
+@Tag(name = "待办事项", description = "个人待办的增删改查")
+@PreAuthorize("isAuthenticated()")
 public class TodoController {
 
     @Autowired
     private TodoMapper todoMapper;
 
+    @Operation(summary = "查看我的待办")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/my")
     public Result my(HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -44,6 +51,8 @@ public class TodoController {
         return Result.ok(todoMapper.selectList(wrapper));
     }
 
+    @Operation(summary = "查看我的待办统计")
+    @PreAuthorize("isAuthenticated()")
     @GetMapping("/stats")
     public Result stats(HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -59,6 +68,8 @@ public class TodoController {
         return Result.ok(data);
     }
 
+    @Operation(summary = "添加待办")
+    @PreAuthorize("isAuthenticated()")
     @PostMapping
     public Result add(@RequestBody Todo body, HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -80,6 +91,8 @@ public class TodoController {
         return Result.ok("添加成功", t.getId());
     }
 
+    @Operation(summary = "修改待办")
+    @PreAuthorize("isAuthenticated()")
     @PutMapping("/{id}")
     public Result update(@PathVariable Long id, @RequestBody Todo body, HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);
@@ -100,6 +113,8 @@ public class TodoController {
         return Result.ok("保存成功", null);
     }
 
+    @Operation(summary = "删除待办")
+    @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{id}")
     public Result delete(@PathVariable Long id, HttpServletRequest request) {
         LoginSessionRegistry.SessionUser me = AuthUtil.user(request);

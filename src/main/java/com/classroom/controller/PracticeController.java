@@ -10,10 +10,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /** 模块22 在线练习：练习=不记分批次，即时判对错+解析；复用 answer 表，错题自动进错题本。 */
 @RestController
 @RequestMapping("/api/practice")
+@Tag(name = "在线练习", description = "练习创建、作答与统计")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class PracticeController {
 
     @Autowired private AnswerBatchMapper batchMapper;
@@ -22,6 +27,8 @@ public class PracticeController {
     @Autowired private AnswerMapper answerMapper;
 
     /** 新建练习：{classroomId,name,exerciseIds:[1,2],endTime} */
+    @Operation(summary = "创建在线练习")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping
     public Result create(@RequestBody Map<String, Object> req, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -55,6 +62,8 @@ public class PracticeController {
     }
 
     /** 练习列表：?classroomId=1&sortBy=id|name */
+    @Operation(summary = "查询在线练习列表")
+    @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/list")
     public Result list(@RequestParam(required = false) Long classroomId,
                        @RequestParam(required = false, defaultValue = "id") String sortBy) {
@@ -67,6 +76,8 @@ public class PracticeController {
     }
 
     /** 练习详情 + 题目（学生端不返回答案） */
+    @Operation(summary = "查看练习详情")
+    @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/{id}")
     public Result detail(@PathVariable Long id) {
         AnswerBatch b = batchMapper.selectById(id);
@@ -90,6 +101,8 @@ public class PracticeController {
     }
 
     /** 提交一题：即时判对错 + 解析，错题自动进错题本（answer 表存在即错题本可见） */
+    @Operation(summary = "提交练习答案")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping("/{id}/answer")
     public Result answer(@PathVariable Long id, @RequestBody Map<String, Object> req) {
         Long exerciseId = num(req.get("exerciseId"));
@@ -120,6 +133,8 @@ public class PracticeController {
     }
 
     /** 改名称/开放时间/状态：{name,status} */
+    @Operation(summary = "修改在线练习")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
     public Result update(@PathVariable Long id, @RequestBody Map<String, Object> req, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -133,6 +148,8 @@ public class PracticeController {
     }
 
     /** 删除练习（有作答的改为归档 status=3） */
+    @Operation(summary = "删除在线练习")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/{id}")
     public Result delete(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -151,6 +168,8 @@ public class PracticeController {
     }
 
     /** 批量导题进练习 */
+    @Operation(summary = "向练习导入题目")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/import")
     public Result importQuestions(@PathVariable Long id, @RequestBody Map<String, Object> req,
                                   HttpServletRequest request) {
@@ -176,6 +195,8 @@ public class PracticeController {
     }
 
     /** 练习统计：人次、正确率、薄弱题目（正确率最低的题） */
+    @Operation(summary = "查看练习统计")
+    @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/{id}/stats")
     public Result stats(@PathVariable Long id) {
         List<Answer> answers = answerMapper.selectList(new QueryWrapper<Answer>().eq("batch_id", id));

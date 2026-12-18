@@ -10,9 +10,14 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/grade")
+@Tag(name = "成绩公示", description = "成绩分析与公示管理")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class GradeController {
     private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -45,6 +50,8 @@ public class GradeController {
         this.jdbc = jdbc;
     }
 
+    @Operation(summary = "查看成绩分析")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/analysis")
     public Result analysis(HttpServletRequest request, @RequestParam long classroomId,
                            @RequestParam(defaultValue = "0") long batchId,
@@ -72,6 +79,8 @@ public class GradeController {
                 "publication", publications(classroomId).stream().findFirst().map(Object.class::cast).orElse(Map.of())));
     }
 
+    @Operation(summary = "发布成绩公示")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/publication")
     public Result publish(HttpServletRequest request, @RequestBody Publication publication) {
         Result denied = teacherClass(request, publication.classroomId());
@@ -104,6 +113,8 @@ public class GradeController {
         return Result.ok("公示已保存", null);
     }
 
+    @Operation(summary = "撤回成绩公示")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/publication")
     public Result withdraw(HttpServletRequest request, @RequestParam long classroomId) {
         Result denied = teacherClass(request, classroomId);
@@ -112,6 +123,8 @@ public class GradeController {
         return Result.ok("公示已撤回", null);
     }
 
+    @Operation(summary = "查看我的公示成绩")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/my")
     public Result myGrades(HttpServletRequest request) {
         var user = AuthUtil.user(request);

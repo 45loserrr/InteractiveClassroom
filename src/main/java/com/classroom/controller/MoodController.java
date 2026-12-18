@@ -22,6 +22,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 模块 9：课堂心情反馈（匿名，不进成绩）。
@@ -36,6 +39,8 @@ import java.util.*;
  */
 @RestController
 @RequestMapping("/api/mood")
+@Tag(name = "课堂心情", description = "匿名心情采集、提交与统计")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class MoodController {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -48,6 +53,8 @@ public class MoodController {
     @Autowired private ClassroomMapper  classroomMapper;
 
     /** 批次列表：每个批次带上四种情绪的数量和占比 */
+    @Operation(summary = "查询心情采集批次")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/batches")
     public Result batches(@RequestParam Long classroomId,
                           @RequestParam(required = false, defaultValue = "") String start,
@@ -91,6 +98,8 @@ public class MoodController {
     }
 
     /** 发起采集：{ classroomId, question, emojis:"happy,calm", durationSec:60 } */
+    @Operation(summary = "发起心情采集")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/batch")
     public Result create(@RequestBody Map<String, Object> body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -121,6 +130,8 @@ public class MoodController {
     }
 
     /** 修改问题/表情，或延长 endTime（分钟） */
+    @Operation(summary = "修改心情采集批次")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/batch/{id}")
     public Result update(@PathVariable Long id, @RequestBody Map<String, Object> body,
                          HttpServletRequest request) {
@@ -145,6 +156,8 @@ public class MoodController {
         return Result.ok(batch);
     }
 
+    @Operation(summary = "删除心情采集批次")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/batch/{id}")
     public Result delete(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -157,6 +170,8 @@ public class MoodController {
     }
 
     /** 学生端：当前还在有效期内的批次 */
+    @Operation(summary = "查看进行中的心情采集")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/active")
     public Result active(@RequestParam Long classroomId) {
         LocalDateTime now = LocalDateTime.now();
@@ -180,6 +195,8 @@ public class MoodController {
     }
 
     /** 匿名提交：{ batchId, moodType, reason } */
+    @Operation(summary = "提交心情反馈")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping("/submit")
     public Result submit(@RequestBody Map<String, Object> body) {
         Long batchId = toLong(body.get("batchId"));
@@ -212,6 +229,8 @@ public class MoodController {
     }
 
     /** 表情墙 / 时间点详情 */
+    @Operation(summary = "查看心情反馈详情")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/detail")
     public Result detail(@RequestParam Long batchId) {
         MoodBatch batch = moodBatchMapper.selectById(batchId);
@@ -237,6 +256,8 @@ public class MoodController {
     }
 
     /** 导出匿名明细 CSV */
+    @Operation(summary = "导出心情反馈明细")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
     public ResponseEntity<byte[]> export(@RequestParam Long classroomId,
                                          @RequestParam(required = false, defaultValue = "") String start,

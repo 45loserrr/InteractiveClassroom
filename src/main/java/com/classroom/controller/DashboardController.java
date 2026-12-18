@@ -25,6 +25,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 模块 30：教学数据总览与学情分析。
@@ -41,6 +44,8 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/dashboard")
+@Tag(name = "教学看板", description = "教学数据总览与学生学情分析")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class DashboardController {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -52,6 +57,8 @@ public class DashboardController {
     @Autowired private AnswerMapper     answerMapper;
 
     /** 总览看板：一次请求把页面要画的东西全带上，前端不用拼来拼去 */
+    @Operation(summary = "查看教学总览")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/overview")
     public Result overview(@RequestParam Long classroomId) {
         Classroom classroom = classroomMapper.selectById(classroomId);
@@ -107,6 +114,8 @@ public class DashboardController {
     }
 
     /** 学生画像：强项/弱项按题目对错给，活跃度=签到次数+答题次数 */
+    @Operation(summary = "查看学生学情画像")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/students")
     public Result students(@RequestParam Long classroomId) {
         if (classroomMapper.selectById(classroomId) == null) return Result.error("课堂不存在");
@@ -188,6 +197,8 @@ public class DashboardController {
     }
 
     /** 导出学情 CSV：账号姓名、签到、答题、正确、风险 */
+    @Operation(summary = "导出学情分析")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
     public ResponseEntity<byte[]> export(@RequestParam Long classroomId, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);

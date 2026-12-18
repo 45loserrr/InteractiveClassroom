@@ -38,6 +38,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * 模块 2：课堂开设与课堂列表（M2 陈嘉）。
@@ -57,6 +60,8 @@ import java.util.stream.Collectors;
  */
 @RestController
 @RequestMapping("/api/classroom")
+@Tag(name = "课堂管理", description = "课堂创建、维护、统计与点名册")
+@PreAuthorize("hasAnyRole('teacher','admin')")
 public class ClassroomController {
 
     /** 口令字符集：去掉容易看错的 I、O、0、1 */
@@ -101,6 +106,8 @@ public class ClassroomController {
      * 建课。请求：{ name, startDate, endDate, term, joinMode }
      * 返回：{ id, code, name, status, startDate, endDate, term, joinMode, teacherName }
      */
+    @Operation(summary = "创建课堂")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping
     public Result create(@RequestBody Classroom body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -152,6 +159,8 @@ public class ClassroomController {
      * 课堂列表。查询参数都可不传：
      * keyword 匹配课程名或口令，status 1/0，term 学期模糊，sortBy + order 排序。
      */
+    @Operation(summary = "查询课堂列表")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/list")
     public Result list(@RequestParam(required = false) String keyword,
                        @RequestParam(required = false) Integer status,
@@ -184,6 +193,8 @@ public class ClassroomController {
     // ---------------------------------------------------------------- 改课 / 结课
 
     /** 改名称、起止时间、入课方式、学期。口令不变。 */
+    @Operation(summary = "修改课堂信息")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
     public Result update(@PathVariable Long id, @RequestBody Classroom body, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -229,6 +240,8 @@ public class ClassroomController {
     }
 
     /** 结课：status 置 0，数据全部保留。 */
+    @Operation(summary = "结束课堂")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/close")
     public Result close(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -260,6 +273,8 @@ public class ClassroomController {
     }
 
     /** 重新开课，方便演示和补录。 */
+    @Operation(summary = "重新开放课堂")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/reopen")
     public Result reopen(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -288,6 +303,8 @@ public class ClassroomController {
      * 删课：只有「没有成员、没有题目、没有签到、没有答题」的课堂才允许真删。
      * 已经有数据的课堂只能结课，避免误删学生记录。
      */
+    @Operation(summary = "删除课堂")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/{id}")
     public Result delete(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -321,6 +338,8 @@ public class ClassroomController {
     // ---------------------------------------------------------------- 统计 / 点名册
 
     /** 课堂主页统计：成员数、互动场次、均分、签到率、作业情况。 */
+    @Operation(summary = "查看课堂统计")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}/stats")
     public Result stats(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -369,6 +388,8 @@ public class ClassroomController {
     }
 
     /** 点名册：成员 + 学号 + 加入时间 + 签到次数。 */
+    @Operation(summary = "查看课堂点名册")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}/roster")
     public Result roster(@PathVariable Long id, HttpServletRequest request) {
         Result denied = AuthUtil.requireTeacher(request);
@@ -401,6 +422,8 @@ public class ClassroomController {
     // ---------------------------------------------------------------- 导出 CSV
 
     /** 导出课堂台账：一行一节课，含统计列。 */
+    @Operation(summary = "导出课堂台账")
+    @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
     public void export(@RequestParam(required = false) String keyword,
                        @RequestParam(required = false) Integer status,
@@ -449,6 +472,8 @@ public class ClassroomController {
 
     // ---------------------------------------------------------------- 按口令查课堂（M1 用）
 
+    @Operation(summary = "按口令查询课堂")
+    @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/byCode")
     public Result byCode(@RequestParam(required = false) String code) {
         String normalized = trim(code).toUpperCase();

@@ -18,9 +18,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/answer")
+@Tag(name = "课堂答题", description = "提交答案、查看答题记录与错题本")
+@PreAuthorize("hasAnyRole('student','admin')")
 public class AnswerController {
 
     @Autowired
@@ -30,6 +35,8 @@ public class AnswerController {
     @Autowired
     private ExerciseMapper exerciseMapper;
 
+    @Operation(summary = "提交课堂答题")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping
     public Result submit(@RequestBody Answer req) {
         Long exerciseId = req.getExerciseId();
@@ -83,6 +90,8 @@ public class AnswerController {
         return Result.ok("提交成功", data);
     }
 
+    @Operation(summary = "查看我的答题记录")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/my")
     public Result my(@RequestParam Long studentId) {
         if (studentId == null || studentId <= 0) {
@@ -129,6 +138,8 @@ public class AnswerController {
         return Result.ok(data);
     }
 
+    @Operation(summary = "查看我的错题本")
+    @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/wrong")
     public Result wrong(@RequestParam Long studentId, @RequestParam Long classroomId) {
         if (studentId == null || studentId <= 0 || classroomId == null || classroomId <= 0) {
