@@ -20,9 +20,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/**
- * 左侧菜单：GET /api/menu/tree 按登录角色返回菜单，前端渲染左侧导航。
- */
+
+
+
 @RestController
 @RequestMapping("/api/menu")
 @Tag(name = "菜单管理", description = "按登录角色返回可见菜单")

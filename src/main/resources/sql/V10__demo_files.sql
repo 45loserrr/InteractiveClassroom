@@ -1,4 +1,4 @@
--- 文件管理/导入中心/报表访问的演示数据（配合 V9）
+
 USE classroom;
 
 INSERT INTO `file` (`id`, `classroom_id`, `uploader_id`, `name`, `path`, `size`, `type`, `downloads`, `create_time`, `visibility`, `sha256`) VALUES

@@ -8,7 +8,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/** 登录日志（账号与登录安全模块）。 */
+
 @Data
 @TableName("login_log")
 public class LoginLog {

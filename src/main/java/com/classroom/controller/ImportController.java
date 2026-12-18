@@ -232,7 +232,7 @@ public class ImportController {
         }
     }
 
-    // 支持 Excel 保存的双引号字段、逗号、换行和 UTF-8 BOM。
+    
     private List<CsvRow> readCsv(String text) {
         List<CsvRow> rows = new ArrayList<>();
         List<String> cells = new ArrayList<>();

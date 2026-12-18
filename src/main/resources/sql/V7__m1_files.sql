@@ -1,4 +1,4 @@
--- 先选择已执行 V6 的项目库。扩展 V4 已有的文件表。
+
 ALTER TABLE `file`
   ADD COLUMN visibility VARCHAR(20) NOT NULL DEFAULT 'private' COMMENT 'private/classroom',
   ADD COLUMN sha256 CHAR(64) NULL COMMENT '内容 SHA-256',

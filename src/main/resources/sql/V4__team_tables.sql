@@ -1,8 +1,8 @@
--- 组员模块的公共表：PM 提前建好，组员直接使用。
--- 执行顺序：V1__init.sql → V2__add_analysis.sql → V3__pm_base.sql → 本文件。
+
+
 USE classroom;
 
--- 模块 3 课堂成员（于文博）
+
 CREATE TABLE IF NOT EXISTS `classroom_member` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT,
   `classroom_id` BIGINT NOT NULL COMMENT '课堂id',
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS `classroom_member` (
   KEY `idx_member_user` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课堂成员';
 
--- 模块 7 考勤批次（于文博）
+
 CREATE TABLE IF NOT EXISTS `attendance_batch` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT,
   `classroom_id` BIGINT NOT NULL COMMENT '课堂id',
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS `attendance_batch` (
   KEY `idx_batch_classroom` (`classroom_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='考勤批次';
 
--- 模块 10 答题批次（刘子瑜）
+
 CREATE TABLE IF NOT EXISTS `answer_batch` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT,
   `classroom_id` BIGINT NOT NULL COMMENT '课堂id',
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS `answer_batch` (
   KEY `idx_abatch_classroom` (`classroom_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课堂答题批次';
 
--- 模块 10 批次里的题目（刘子瑜）
+
 CREATE TABLE IF NOT EXISTS `answer_item` (
   `id`          BIGINT NOT NULL AUTO_INCREMENT,
   `batch_id`    BIGINT NOT NULL COMMENT '批次id',
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS `answer_item` (
   KEY `idx_item_batch` (`batch_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='答题批次题目';
 
--- 模块 9 心情反馈（张宇轩）
+
 CREATE TABLE IF NOT EXISTS `mood_batch` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT,
   `classroom_id` BIGINT NOT NULL COMMENT '课堂id',
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS `mood` (
   KEY `idx_mood_batch` (`batch_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='心情反馈记录（匿名）';
 
--- 模块 36 附件与文件（于文博）
+
 CREATE TABLE IF NOT EXISTS `file` (
   `id`           BIGINT NOT NULL AUTO_INCREMENT,
   `classroom_id` BIGINT NULL COMMENT '关联课堂，可为空',
@@ -87,7 +87,7 @@ CREATE TABLE IF NOT EXISTS `file` (
   KEY `idx_file_classroom` (`classroom_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课件/附件文件';
 
--- 模块 37 导入任务（郭曦）
+
 CREATE TABLE IF NOT EXISTS `import_task` (
   `id`          BIGINT NOT NULL AUTO_INCREMENT,
   `type`        VARCHAR(50) NOT NULL COMMENT '业务类型，如 member/attendance',

@@ -1,6 +1,6 @@
 USE classroom;
 
--- 在 V4 的导入任务表上保存本模块的结果，不保存原始上传文件。
+
 ALTER TABLE import_task
   ADD COLUMN classroom_id BIGINT NULL,
   ADD COLUMN success_detail LONGTEXT NULL,

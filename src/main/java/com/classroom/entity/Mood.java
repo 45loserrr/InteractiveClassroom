@@ -8,7 +8,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/** 模块 9：单条匿名心情记录，对应 V4 的 mood 表。 */
+
 @Data
 @TableName("mood")
 public class Mood {
@@ -18,10 +18,10 @@ public class Mood {
 
     private Long batchId;
 
-    /** happy / calm / confused / tired */
+    
     private String moodType;
 
-    /** 匿名理由，可为空 */
+    
     private String reason;
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

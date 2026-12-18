@@ -16,7 +16,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/** 模块11 答题监控与批改：答卷查询、自动判分、人工改判/评语/雷同、统计、批注详情。 */
+
 @RestController
 @RequestMapping("/api/review")
 @Tag(name = "答卷批阅", description = "答卷查询、人工批改与雷同分析")
@@ -26,7 +26,7 @@ public class ReviewController {
     @Autowired private AnswerMapper answerMapper;
     @Autowired private ExerciseMapper exerciseMapper;
 
-    /** 答卷列表：?batchId=1&studentId=2&status=right|wrong，支持老师监控 */
+    
     @Operation(summary = "查询答卷列表")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/list")
@@ -59,7 +59,7 @@ public class ReviewController {
         return Result.ok(list);
     }
 
-    /** 人工改判/评语/雷同标记：{teacherScore:3,comment:"...",similarFlag:1} */
+    
     @Operation(summary = "人工批改答卷")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
@@ -76,7 +76,7 @@ public class ReviewController {
         return Result.ok("已保存");
     }
 
-    /** 批改统计：总答卷、已批改、正确率、雷同数 */
+    
     @Operation(summary = "查看批阅统计")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/stats")
@@ -100,7 +100,7 @@ public class ReviewController {
         return Result.ok(data);
     }
 
-    /** 雷同提示：相同答案比例超过一半的两份答卷（简化版） */
+    
     @Operation(summary = "查看雷同答卷提示")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/similar")
@@ -125,7 +125,7 @@ public class ReviewController {
         return Result.ok(data);
     }
 
-    /** 逐题批注详情 */
+    
     @Operation(summary = "查看答卷批注详情")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}")

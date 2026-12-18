@@ -221,7 +221,7 @@ public class AttendanceService {
             writeMark(row, "present", "code", now);
         }
 
-        // 课堂级签到只记首次，继续供现有答题入口、大屏及报表使用。
+        
         if (first == null) {
             first = new Checkin();
             first.setClassroomId(classroomId);

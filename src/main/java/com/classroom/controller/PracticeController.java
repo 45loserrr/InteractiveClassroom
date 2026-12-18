@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/** 模块22 在线练习：练习=不记分批次，即时判对错+解析；复用 answer 表，错题自动进错题本。 */
+
 @RestController
 @RequestMapping("/api/practice")
 @Tag(name = "在线练习", description = "练习创建、作答与统计")
@@ -26,7 +26,7 @@ public class PracticeController {
     @Autowired private ExerciseMapper exerciseMapper;
     @Autowired private AnswerMapper answerMapper;
 
-    /** 新建练习：{classroomId,name,exerciseIds:[1,2],endTime} */
+    
     @Operation(summary = "创建在线练习")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping
@@ -53,7 +53,7 @@ public class PracticeController {
                 AnswerItem item = new AnswerItem();
                 item.setBatchId(b.getId());
                 item.setExerciseId(eid);
-                item.setScore(0);   // 练习不记分
+                item.setScore(0);   
                 item.setSort(sort++);
                 itemMapper.insert(item);
             }
@@ -61,7 +61,7 @@ public class PracticeController {
         return Result.ok(b);
     }
 
-    /** 练习列表：?classroomId=1&sortBy=id|name */
+    
     @Operation(summary = "查询在线练习列表")
     @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/list")
@@ -75,7 +75,7 @@ public class PracticeController {
         return Result.ok(batchMapper.selectList(w));
     }
 
-    /** 练习详情 + 题目（学生端不返回答案） */
+    
     @Operation(summary = "查看练习详情")
     @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/{id}")
@@ -100,7 +100,7 @@ public class PracticeController {
         return Result.ok(data);
     }
 
-    /** 提交一题：即时判对错 + 解析，错题自动进错题本（answer 表存在即错题本可见） */
+    
     @Operation(summary = "提交练习答案")
     @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping("/{id}/answer")
@@ -112,7 +112,7 @@ public class PracticeController {
 
         Exercise e = exerciseMapper.selectById(exerciseId);
         if (e == null) return Result.error("题目不存在");
-        // 同一练习同一题只能答一次
+        
         Long count = answerMapper.selectCount(new QueryWrapper<Answer>()
             .eq("batch_id", id).eq("exercise_id", exerciseId).eq("student_id", studentId));
         if (count != null && count > 0) return Result.error("你这题已经练过了");
@@ -132,7 +132,7 @@ public class PracticeController {
         return Result.ok(data);
     }
 
-    /** 改名称/开放时间/状态：{name,status} */
+    
     @Operation(summary = "修改在线练习")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
@@ -147,7 +147,7 @@ public class PracticeController {
         return Result.ok("已保存");
     }
 
-    /** 删除练习（有作答的改为归档 status=3） */
+    
     @Operation(summary = "删除在线练习")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/{id}")
@@ -158,7 +158,7 @@ public class PracticeController {
         if (b == null) return Result.error("练习不存在");
         Long count = answerMapper.selectCount(new QueryWrapper<Answer>().eq("batch_id", id));
         if (count != null && count > 0) {
-            b.setStatus(3);   // 归档，保留作答
+            b.setStatus(3);   
             batchMapper.updateById(b);
             return Result.ok("已有作答，已归档");
         }
@@ -167,7 +167,7 @@ public class PracticeController {
         return Result.ok("已删除");
     }
 
-    /** 批量导题进练习 */
+    
     @Operation(summary = "向练习导入题目")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/import")
@@ -194,14 +194,14 @@ public class PracticeController {
         return Result.ok("导入 " + n + " 题");
     }
 
-    /** 练习统计：人次、正确率、薄弱题目（正确率最低的题） */
+    
     @Operation(summary = "查看练习统计")
     @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/{id}/stats")
     public Result stats(@PathVariable Long id) {
         List<Answer> answers = answerMapper.selectList(new QueryWrapper<Answer>().eq("batch_id", id));
         Set<Long> students = new HashSet<>();
-        Map<Long, int[]> byExercise = new HashMap<>();   // 题号 -> [答对数, 总数]
+        Map<Long, int[]> byExercise = new HashMap<>();   
         int correct = 0;
         for (Answer a : answers) {
             students.add(a.getStudentId());

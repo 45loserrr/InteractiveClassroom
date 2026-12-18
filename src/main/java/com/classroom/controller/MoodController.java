@@ -26,17 +26,17 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/**
- * 模块 9：课堂心情反馈（匿名，不进成绩）。
- * - GET    /api/mood/batches  批次列表 + 情绪分布（可按日期过滤/排序）
- * - POST   /api/mood/batch    发起采集，默认限时 60 秒（老师）
- * - PUT    /api/mood/batch/{id} 改问题/表情/延长（老师）
- * - DELETE /api/mood/batch/{id} 删除误发批次（老师）
- * - GET    /api/mood/active   学生端取当前进行中的批次
- * - POST   /api/mood/submit   学生匿名提交表情
- * - GET    /api/mood/detail   表情墙与时间点详情
- * - GET    /api/mood/export   导出匿名明细 CSV
- */
+
+
+
+
+
+
+
+
+
+
+
 @RestController
 @RequestMapping("/api/mood")
 @Tag(name = "课堂心情", description = "匿名心情采集、提交与统计")
@@ -52,7 +52,7 @@ public class MoodController {
     @Autowired private MoodMapper       moodMapper;
     @Autowired private ClassroomMapper  classroomMapper;
 
-    /** 批次列表：每个批次带上四种情绪的数量和占比 */
+    
     @Operation(summary = "查询心情采集批次")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/batches")
@@ -79,7 +79,7 @@ public class MoodController {
             rows.add(row);
         }
 
-        // 自写排序：start 按开始时间，total 按提交数，confused 按困惑数
+        
         String key = sortBy == null ? "start" : sortBy;
         Comparator<Map<String, Object>> cmp;
         if ("total".equals(key)) {
@@ -97,7 +97,7 @@ public class MoodController {
         return Result.ok(rows);
     }
 
-    /** 发起采集：{ classroomId, question, emojis:"happy,calm", durationSec:60 } */
+    
     @Operation(summary = "发起心情采集")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/batch")
@@ -129,7 +129,7 @@ public class MoodController {
         return Result.ok(batch);
     }
 
-    /** 修改问题/表情，或延长 endTime（分钟） */
+    
     @Operation(summary = "修改心情采集批次")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/batch/{id}")
@@ -163,13 +163,13 @@ public class MoodController {
         Result denied = AuthUtil.requireTeacher(request);
         if (denied != null) return denied;
         if (moodBatchMapper.selectById(id) == null) return Result.error("采集批次不存在");
-        // 明细一起删，避免留下孤儿数据
+        
         moodMapper.delete(new LambdaQueryWrapper<Mood>().eq(Mood::getBatchId, id));
         moodBatchMapper.deleteById(id);
         return Result.ok(null);
     }
 
-    /** 学生端：当前还在有效期内的批次 */
+    
     @Operation(summary = "查看进行中的心情采集")
     @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/active")
@@ -194,7 +194,7 @@ public class MoodController {
         return Result.ok(null);
     }
 
-    /** 匿名提交：{ batchId, moodType, reason } */
+    
     @Operation(summary = "提交心情反馈")
     @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping("/submit")
@@ -224,11 +224,11 @@ public class MoodController {
         mood.setMoodType(type);
         mood.setReason(reason);
         mood.setCreateTime(now);
-        moodMapper.insert(mood);   // 不写 user_id，真正匿名
+        moodMapper.insert(mood);   
         return Result.ok(null);
     }
 
-    /** 表情墙 / 时间点详情 */
+    
     @Operation(summary = "查看心情反馈详情")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/detail")
@@ -255,7 +255,7 @@ public class MoodController {
         return Result.ok(data);
     }
 
-    /** 导出匿名明细 CSV */
+    
     @Operation(summary = "导出心情反馈明细")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
@@ -293,16 +293,16 @@ public class MoodController {
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    // ============================================================
-    // 内部工具
-    // ============================================================
+    
+    
+    
 
     private List<Mood> moodsOf(Long batchId) {
         return moodMapper.selectList(
             new LambdaQueryWrapper<Mood>().eq(Mood::getBatchId, batchId).orderByAsc(Mood::getCreateTime));
     }
 
-    /** 一批次一行：counts 四个键永远都在，前端不用判空 */
+    
     private Map<String, Object> batchRow(MoodBatch batch, List<Mood> moods) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (String t : ALL_TYPES) counts.put(t, 0);
@@ -348,7 +348,7 @@ public class MoodController {
     private int duration(Object raw, int defaultValue) {
         Long n = toLong(raw);
         if (n == null) return defaultValue;
-        return (int) Math.max(10, Math.min(3600, n));   // 10 秒 ~ 1 小时
+        return (int) Math.max(10, Math.min(3600, n));   
     }
 
     private LocalDate parseDay(String value) {

@@ -134,7 +134,7 @@ public class ExerciseController {
             item.put("options", row.getOptions());
             item.put("type", row.getType());
             item.put("difficulty", row.getDifficulty());
-            // 这里故意不放 answer 和 analysis
+            
             data.add(item);
         }
         return Result.ok(data);
@@ -285,7 +285,7 @@ public class ExerciseController {
             return Result.error("只能删自己课堂里的题");
         }
 
-        // 先清掉引用这道题的作业、批次、附件，再删答题和题目
+        
         jdbcTemplate.update("delete from homework_submit where homework_id in (select id from homework where exercise_id = ?)", id);
         jdbcTemplate.update("delete from homework where exercise_id = ?", id);
         jdbcTemplate.update("delete from answer_item where exercise_id = ?", id);

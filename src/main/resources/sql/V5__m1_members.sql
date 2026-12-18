@@ -1,4 +1,4 @@
--- 先选择已执行 V3–V4 的项目库。保留 V4 名单及既有答题/签到数据。
+
 ALTER TABLE classroom_member
   MODIFY COLUMN user_id BIGINT NULL COMMENT '平台账号 ID，未绑定时可为空',
   ADD COLUMN roster_name VARCHAR(50) NULL COMMENT '名单姓名',
@@ -8,7 +8,7 @@ ALTER TABLE classroom_member
   ADD UNIQUE KEY uq_member_number (classroom_id, student_no),
   ADD UNIQUE KEY uq_member_account (classroom_id, expected_username);
 
--- 将已有的课堂签到映射为已加入课堂的名单记录，保留原签到。
+
 INSERT INTO classroom_member (classroom_id, user_id, student_no, roster_name, expected_username, role, source, join_time)
 SELECT previous.classroom_id, u.id, u.username, u.real_name, u.username, 'student', 'code', previous.join_time
 FROM (

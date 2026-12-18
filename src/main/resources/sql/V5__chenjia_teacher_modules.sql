@@ -1,11 +1,11 @@
--- ============================================================
--- 陈嘉（M2）负责的三个模块：模块 2 课堂开设与列表、模块 21 题库管理、模块 26 作业发布与批改
--- 执行顺序：V1__init.sql → V2__add_analysis.sql → V3__pm_base.sql → V4__team_tables.sql → 本文件
--- 注意：ALTER TABLE 的 ADD COLUMN 不是幂等的，本文件只执行一次
--- ============================================================
+
+
+
+
+
 USE classroom;
 
--- 模块 2：课堂补状态、起止时间、学期、入课方式
+
 ALTER TABLE `classroom`
   ADD COLUMN `status`     TINYINT     NOT NULL DEFAULT 1    COMMENT '1进行中 0已结课' AFTER `teacher_id`,
   ADD COLUMN `start_date` DATE        NULL                  COMMENT '开课日期' AFTER `status`,
@@ -13,13 +13,13 @@ ALTER TABLE `classroom`
   ADD COLUMN `term`       VARCHAR(50) NULL                  COMMENT '学期，例如 2026秋' AFTER `end_date`,
   ADD COLUMN `join_mode`  VARCHAR(20) NOT NULL DEFAULT 'code' COMMENT 'code 口令入课 / free 自由加入' AFTER `term`;
 
--- 模块 21：题库补题型、难度、知识点（analysis 解析字段 V1 已有）
+
 ALTER TABLE `exercise`
   ADD COLUMN `type`       VARCHAR(20)  NOT NULL DEFAULT 'single' COMMENT 'single 单选 / judge 判断题' AFTER `answer`,
   ADD COLUMN `difficulty` VARCHAR(20)  NOT NULL DEFAULT 'normal' COMMENT 'easy / normal / hard' AFTER `type`,
   ADD COLUMN `knowledge`  VARCHAR(100) NULL                  COMMENT '知识点' AFTER `difficulty`;
 
--- 模块 26：作业（作业 = 题目 + 截止时间 + 满分 + 附件要求）
+
 CREATE TABLE IF NOT EXISTS `homework` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT,
   `classroom_id` BIGINT       NOT NULL COMMENT '课堂id',
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS `homework` (
   KEY `idx_hw_deadline` (`deadline`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='作业发布';
 
--- 作业提交与批改：得分、评语、是否迟交、批改状态
+
 CREATE TABLE IF NOT EXISTS `homework_submit` (
   `id`            BIGINT       NOT NULL AUTO_INCREMENT,
   `homework_id`   BIGINT       NOT NULL COMMENT '作业id',
@@ -52,6 +52,6 @@ CREATE TABLE IF NOT EXISTS `homework_submit` (
   KEY `idx_sub_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='作业提交与批改';
 
--- 新页面进左侧菜单（也可以在“菜单管理”页面里改排序或隐藏）
+
 INSERT INTO `menu` (`name`, `path`, `role`, `sort`, `visible`) VALUES
 ('作业', '/teacher/homework.html', 'teacher', 3, 1);

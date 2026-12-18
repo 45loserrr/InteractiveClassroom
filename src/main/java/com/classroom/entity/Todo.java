@@ -8,7 +8,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/** 待办事项（消息通知与待办中心模块）。 */
+
 @Data
 @TableName("todo")
 public class Todo {

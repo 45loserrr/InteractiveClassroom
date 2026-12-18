@@ -42,39 +42,39 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/**
- * 模块 2：课堂开设与课堂列表（M2 陈嘉）。
- *
- * POST   /api/classroom                建课（课程名、起止时间、学期、入课方式，生成口令）
- * GET    /api/classroom/list           课堂列表（按名称/编号/学期/状态查询，支持排序，带统计）
- * PUT    /api/classroom/{id}           改名称/起止时间/入课方式
- * POST   /api/classroom/{id}/close     结课
- * POST   /api/classroom/{id}/reopen    重新开课
- * DELETE /api/classroom/{id}           删课：无成员无互动才允许，否则只能结课
- * GET    /api/classroom/{id}/stats     课堂主页统计（成员数、互动场次、均分…）
- * GET    /api/classroom/{id}/roster    点名册
- * GET    /api/classroom/export         导出课堂台账 CSV
- * GET    /api/classroom/byCode         按口令查课堂（M1 签到用）
- *
- * 归属一律用当前登录用户判断，不再相信前端传的 teacherId。
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 @RestController
 @RequestMapping("/api/classroom")
 @Tag(name = "课堂管理", description = "课堂创建、维护、统计与点名册")
 @PreAuthorize("hasAnyRole('teacher','admin')")
 public class ClassroomController {
 
-    /** 口令字符集：去掉容易看错的 I、O、0、1 */
+    
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private static final int CODE_LENGTH = 6;
 
     private static final int CODE_RETRY = 12;
 
-    /** 允许的入课方式 */
+    
     private static final Set<String> JOIN_MODES = Set.of("code", "free");
 
-    /** 排序白名单：前端只能传这些列名，避免注入 */
+    
     private static final Map<String, String> SORT_COLUMNS = Map.of(
             "id", "id",
             "name", "name",
@@ -96,16 +96,16 @@ public class ClassroomController {
     @Autowired
     private CheckinMapper checkinMapper;
 
-    /** 成员表、答题统计都用 SQL 直接查，classroom_member 是 V4 的表，只读不建 */
+    
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    // ---------------------------------------------------------------- 建课
+    
 
-    /**
-     * 建课。请求：{ name, startDate, endDate, term, joinMode }
-     * 返回：{ id, code, name, status, startDate, endDate, term, joinMode, teacherName }
-     */
+    
+
+
+
     @Operation(summary = "创建课堂")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping
@@ -155,10 +155,10 @@ public class ClassroomController {
         return Result.ok("创建成功", row);
     }
 
-    /**
-     * 课堂列表。查询参数都可不传：
-     * keyword 匹配课程名或口令，status 1/0，term 学期模糊，sortBy + order 排序。
-     */
+    
+
+
+
     @Operation(summary = "查询课堂列表")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/list")
@@ -178,7 +178,7 @@ public class ClassroomController {
         fillTeacherNames(rows);
         fillStats(rows);
 
-        // memberCount 是查出来的字段，SQL 里排不了，取回内存里再排
+        
         if ("memberCount".equals(trim(sortBy))) {
             boolean asc = "asc".equalsIgnoreCase(trim(order));
             rows.sort((a, b) -> {
@@ -190,9 +190,9 @@ public class ClassroomController {
         return Result.ok(rows);
     }
 
-    // ---------------------------------------------------------------- 改课 / 结课
+    
 
-    /** 改名称、起止时间、入课方式、学期。口令不变。 */
+    
     @Operation(summary = "修改课堂信息")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
@@ -239,7 +239,7 @@ public class ClassroomController {
         return Result.ok("修改成功", data);
     }
 
-    /** 结课：status 置 0，数据全部保留。 */
+    
     @Operation(summary = "结束课堂")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/close")
@@ -259,7 +259,7 @@ public class ClassroomController {
             return Result.error("这堂课已经结课了");
         }
         row.setStatus(0);
-        // 没填结课日期就补今天
+        
         if (row.getEndDate() == null) {
             row.setEndDate(LocalDate.now());
         }
@@ -272,7 +272,7 @@ public class ClassroomController {
         return Result.ok("已结课，课堂数据全部保留", data);
     }
 
-    /** 重新开课，方便演示和补录。 */
+    
     @Operation(summary = "重新开放课堂")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/reopen")
@@ -297,12 +297,12 @@ public class ClassroomController {
         return Result.ok("已重新开课", data);
     }
 
-    // ---------------------------------------------------------------- 删课
+    
 
-    /**
-     * 删课：只有「没有成员、没有题目、没有签到、没有答题」的课堂才允许真删。
-     * 已经有数据的课堂只能结课，避免误删学生记录。
-     */
+    
+
+
+
     @Operation(summary = "删除课堂")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/{id}")
@@ -335,9 +335,9 @@ public class ClassroomController {
         return Result.ok("已删除", data);
     }
 
-    // ---------------------------------------------------------------- 统计 / 点名册
+    
 
-    /** 课堂主页统计：成员数、互动场次、均分、签到率、作业情况。 */
+    
     @Operation(summary = "查看课堂统计")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}/stats")
@@ -375,19 +375,19 @@ public class ClassroomController {
         data.put("exerciseCount", exercises);
         data.put("checkinCount", checkins);
         data.put("answerCount", answers);
-        // 互动场次 = 签到人次 + 答题条数，口径写清楚，答辩时能解释
+        
         data.put("interactCount", checkins + answers);
         data.put("accuracy", round1(accuracy));
-        // 课堂没有人工打分，平均分按答题正确率折算成百分制，答辩时按这个口径解释
+        
         data.put("avgScore", round1(accuracy));
-        // 签到率：签到人次 / 成员数，超过 100% 封顶
+        
         data.put("checkinRate", members == 0 ? 0.0 : round1(Math.min(100.0, checkins * 100.0 / members)));
         data.put("homeworkCount", homeworkCount);
         data.put("homeworkSubmitCount", submitCount);
         return Result.ok(data);
     }
 
-    /** 点名册：成员 + 学号 + 加入时间 + 签到次数。 */
+    
     @Operation(summary = "查看课堂点名册")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}/roster")
@@ -419,9 +419,9 @@ public class ClassroomController {
         return Result.ok(data);
     }
 
-    // ---------------------------------------------------------------- 导出 CSV
+    
 
-    /** 导出课堂台账：一行一节课，含统计列。 */
+    
     @Operation(summary = "导出课堂台账")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
@@ -470,7 +470,7 @@ public class ClassroomController {
         writer.flush();
     }
 
-    // ---------------------------------------------------------------- 按口令查课堂（M1 用）
+    
 
     @Operation(summary = "按口令查询课堂")
     @PreAuthorize("hasAnyRole('teacher','student','admin')")
@@ -497,9 +497,9 @@ public class ClassroomController {
         return Result.ok(row);
     }
 
-    // ---------------------------------------------------------------- 私有工具
+    
 
-    /** 列表和导出共用同一套查询条件，口径不会走偏 */
+    
     private QueryWrapper<Classroom> buildQuery(Long teacherId, String keyword, Integer status,
                                                String term, String sortBy, String order) {
         QueryWrapper<Classroom> wrapper = new QueryWrapper<>();
@@ -551,7 +551,7 @@ public class ClassroomController {
         return count == null ? 0 : count;
     }
 
-    /** 答题表没有课堂字段，只能按题目反查 */
+    
     private long countAnswers(Long classroomId) {
         return safeCount("select count(*) from answer a join exercise e on a.exercise_id = e.id " +
                 "where e.classroom_id = ? and a.batch_id is null", classroomId);
@@ -603,7 +603,7 @@ public class ClassroomController {
         return Math.round(value * 10) / 10.0;
     }
 
-    /** 列表统计：成员数、题目数、签到、答题、均分一次补齐 */
+    
     private void fillStats(List<Classroom> rows) {
         if (rows == null || rows.isEmpty()) {
             return;
@@ -672,7 +672,7 @@ public class ClassroomController {
         return value == null ? "" : value.trim();
     }
 
-    /** CSV 单元格转义：含逗号、引号、换行时加引号 */
+    
     private String csv(String value) {
         String text = value == null ? "" : value;
         if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {

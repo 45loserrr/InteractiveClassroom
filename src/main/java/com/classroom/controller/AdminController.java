@@ -55,7 +55,7 @@ public class AdminController {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    // ---------------- 用户管理 ----------------
+    
 
     @Operation(summary = "查询用户列表")
     @PreAuthorize("hasAnyRole('teacher','admin')")
@@ -282,7 +282,7 @@ public class AdminController {
         return Result.ok(data);
     }
 
-    // ---------------- 菜单管理 ----------------
+    
 
     @Operation(summary = "查询菜单列表")
     @PreAuthorize("hasAnyRole('teacher','admin')")

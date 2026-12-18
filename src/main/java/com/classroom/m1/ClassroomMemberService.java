@@ -132,7 +132,7 @@ public class ClassroomMemberService {
         return new JoinedClassroom(classroom.getId(), classroom.getName());
     }
 
-    /** 调用方持有课堂行锁。已有名单时优先绑定原记录。 */
+    
     public ClassroomMember enrollLocked(Long classroomId, SessionUser user) {
         ClassroomMember existing = members.selectOne(inClassroom(classroomId).eq("user_id", user.userId()));
         if (existing != null) {

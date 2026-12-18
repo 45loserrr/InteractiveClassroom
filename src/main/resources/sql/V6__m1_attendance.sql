@@ -1,4 +1,4 @@
--- 先选择已执行 V5 的项目库。已有 checkin 保持课堂级，批次明细另存。
+
 CREATE TABLE IF NOT EXISTS attendance_record (
   id BIGINT NOT NULL AUTO_INCREMENT,
   batch_id BIGINT NOT NULL,

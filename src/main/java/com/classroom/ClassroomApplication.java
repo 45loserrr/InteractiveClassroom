@@ -4,10 +4,10 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-/**
- * 项目启动类。
- * 右键运行 main 方法，默认端口 8080。
- */
+
+
+
+
 @SpringBootApplication
 @MapperScan("com.classroom.mapper")
 public class ClassroomApplication {

@@ -8,7 +8,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
-/** 站内消息（消息通知与待办中心模块）。 */
+
 @Data
 @TableName("message")
 public class Message {

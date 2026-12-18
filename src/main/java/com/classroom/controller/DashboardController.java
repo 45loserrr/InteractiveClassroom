@@ -29,19 +29,19 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/**
- * 模块 30：教学数据总览与学情分析。
- * 不新建表，把已有 5 张业务表的数据聚合起来。
- * - GET /api/dashboard/overview  指标卡 + 预警 + 趋势 + 各题正确率 + 选项分布
- * - GET /api/dashboard/students  学生画像（强弱项/活跃度/风险标记）
- * - GET /api/dashboard/export    看板数据导出 CSV
- *
- * 口径说明（答辩可以直接念）：
- *   签到率   = 本课堂已签到人数 / 系统学生总数
- *   参与度   = 本课堂答过题的人数 / 系统学生总数
- *   完成率   = 本课堂答过题的人数 / 本课堂已签到人数
- *   正确率   = 答对次数 / 答题总次数
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
 @RestController
 @RequestMapping("/api/dashboard")
 @Tag(name = "教学看板", description = "教学数据总览与学生学情分析")
@@ -56,7 +56,7 @@ public class DashboardController {
     @Autowired private ExerciseMapper   exerciseMapper;
     @Autowired private AnswerMapper     answerMapper;
 
-    /** 总览看板：一次请求把页面要画的东西全带上，前端不用拼来拼去 */
+    
     @Operation(summary = "查看教学总览")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/overview")
@@ -90,7 +90,7 @@ public class DashboardController {
         metrics.put("correctRate", percent(correctCount, answers.size()));
         metrics.put("exerciseCount", exercises.size());
 
-        // 预警：低于阈值就提示，纯前端文案，不做短信邮件
+        
         List<String> warnings = new ArrayList<>();
         int checkinRate = percent(checkinCount, studentCount);
         int correctRate = percent(correctCount, answers.size());
@@ -113,7 +113,7 @@ public class DashboardController {
         return Result.ok(data);
     }
 
-    /** 学生画像：强项/弱项按题目对错给，活跃度=签到次数+答题次数 */
+    
     @Operation(summary = "查看学生学情画像")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/students")
@@ -166,7 +166,7 @@ public class DashboardController {
             }
         }
 
-        // 有签到或有答题的学生才进画像，避免把没参与的人混进来
+        
         Set<Long> ids = new HashSet<>();
         ids.addAll(checkinTimes.keySet());
         ids.addAll(answerTimes.keySet());
@@ -196,7 +196,7 @@ public class DashboardController {
         return Result.ok(rows);
     }
 
-    /** 导出学情 CSV：账号姓名、签到、答题、正确、风险 */
+    
     @Operation(summary = "导出学情分析")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
@@ -234,9 +234,9 @@ public class DashboardController {
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    // ============================================================
-    // 内部工具
-    // ============================================================
+    
+    
+    
 
     private List<Answer> answersOf(List<Exercise> exercises) {
         if (exercises.isEmpty()) return Collections.emptyList();
@@ -259,7 +259,7 @@ public class DashboardController {
         return count;
     }
 
-    /** 折线用：按日期统计签到人数 */
+    
     private List<Map<String, Object>> checkinTrend(List<Checkin> checkins) {
         Map<String, Set<Long>> byDay = new TreeMap<>();
         for (Checkin c : checkins) {
@@ -277,7 +277,7 @@ public class DashboardController {
         return rows;
     }
 
-    /** 柱状用：逐题正确率 */
+    
     private List<Map<String, Object>> exerciseRates(List<Answer> answers, List<Exercise> exercises) {
         Map<Long, List<Answer>> grouped = new HashMap<>();
         for (Answer a : answers) {
@@ -303,7 +303,7 @@ public class DashboardController {
         return rows;
     }
 
-    /** 饼图用：ABCD 各被选多少次 */
+    
     private Map<String, Integer> optionCount(List<Answer> answers) {
         Map<String, Integer> counts = new LinkedHashMap<>();
         counts.put("A", 0);

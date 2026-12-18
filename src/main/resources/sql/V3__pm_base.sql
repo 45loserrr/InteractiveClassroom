@@ -1,4 +1,4 @@
--- PM 模块底座：用户扩展字段 + 菜单/登录日志/消息/待办
+
 USE classroom;
 
 ALTER TABLE `user`
@@ -46,7 +46,7 @@ CREATE TABLE IF NOT EXISTS `todo` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='待办事项';
 
--- 左侧菜单种子数据
+
 INSERT INTO `menu` (`name`, `path`, `role`, `sort`, `visible`) VALUES
 ('建课', '/teacher/', 'teacher', 1, 1),
 ('发题', '/teacher/publish.html', 'teacher', 2, 1),

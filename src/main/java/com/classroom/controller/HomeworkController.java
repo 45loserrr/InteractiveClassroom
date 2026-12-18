@@ -44,32 +44,32 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/**
- * 模块 26：作业发布与批改（M2 陈嘉）。
- *
- * 老师端
- *   POST   /api/homework                  发布作业（题目 + 截止时间 + 满分 + 附件要求）
- *   GET    /api/homework/list             作业列表：按课堂/状态/截止查询 + 排序，带提交率
- *   PUT    /api/homework/{id}             改标题/截止时间（往后改就是延长补交）/满分/附件要求
- *   POST   /api/homework/{id}/close       关闭作业（已提交的记录保留，不删除）
- *   POST   /api/homework/{id}/reopen      重新开放
- *   POST   /api/homework/{id}/reject      打回某学生重做
- *   POST   /api/homework/{id}/grade       批改打分 + 评语
- *   GET    /api/homework/{id}/detail      作业详情 + 全部提交与批注
- *   GET    /api/homework/stats            统计：提交率、按时率、均分、逐份明细
- *   GET    /api/homework/export           导出 CSV：type=ledger 台账 / type=score 成绩
- *
- * 学生端
- *   GET    /api/homework/student/list     我能看到的作业 + 我的提交状态
- *   POST   /api/homework/submit           提交作业，服务端自动判分
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 @RestController
 @RequestMapping("/api/homework")
 @Tag(name = "作业管理", description = "作业发布、批改与学生提交")
 @PreAuthorize("hasAnyRole('teacher','admin')")
 public class HomeworkController {
 
-    /** 前端可能传 "2026-12-15 23:59:59"、"2026-12-15 23:59"、"2026-12-15T23:59"、"2026-12-15" */
+    
     private static final DateTimeFormatter OUT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private static final Set<String> SORT_KEYS = Set.of("id", "deadline", "createTime", "status", "submitRate");
@@ -89,7 +89,7 @@ public class HomeworkController {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    // ================================================================ 老师端：发布
+    
 
     @Operation(summary = "发布作业")
     @PreAuthorize("hasAnyRole('teacher','admin')")
@@ -179,7 +179,7 @@ public class HomeworkController {
         return Result.ok("作业已发布", data);
     }
 
-    // ================================================================ 老师端：列表
+    
 
     @Operation(summary = "查询作业列表")
     @PreAuthorize("hasAnyRole('teacher','admin')")
@@ -232,7 +232,7 @@ public class HomeworkController {
         } else if ("open".equals(state)) {
             wrapper.ge("deadline", now);
         } else if ("soon".equals(state)) {
-            // 三天内截止
+            
             wrapper.between("deadline", now, now.plusDays(3));
         }
 
@@ -262,9 +262,9 @@ public class HomeworkController {
         return Result.ok(data);
     }
 
-    // ================================================================ 老师端：改作业
+    
 
-    /** 改标题/截止时间/满分/附件要求。截止时间往后改就是「延长补交」。 */
+    
     @Operation(summary = "修改作业")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
@@ -366,9 +366,9 @@ public class HomeworkController {
         return Result.ok("已重新开放", Map.of("id", id, "status", 1));
     }
 
-    /**
-     * 删作业：只有「一个人都没提交」的作业才允许真删，有人交过只能关闭。
-     */
+    
+
+
     @Operation(summary = "删除作业")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @DeleteMapping("/{id}")
@@ -392,9 +392,9 @@ public class HomeworkController {
         return Result.ok("已删除", Map.of("id", id, "submitCount", 0));
     }
 
-    // ================================================================ 老师端：打回 / 批改
+    
 
-    /** 打回重做：状态置 2，学生可以重新提交（成绩先清零，等重交后重新判分）。 */
+    
     @Operation(summary = "打回作业提交")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/reject")
@@ -422,7 +422,7 @@ public class HomeworkController {
         return Result.ok("已打回，该同学可以重新提交", Map.of("homeworkId", id, "studentId", studentId));
     }
 
-    /** 批改：老师给分 + 评语。分数为空时不改分，只写评语。 */
+    
     @Operation(summary = "批改作业")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/grade")
@@ -473,7 +473,7 @@ public class HomeworkController {
         return Result.ok("批改完成", data);
     }
 
-    // ================================================================ 老师端：详情 / 统计
+    
 
     @Operation(summary = "查看作业详情")
     @PreAuthorize("hasAnyRole('teacher','admin')")
@@ -572,7 +572,7 @@ public class HomeworkController {
             lateTotal += lateN;
             scoreSum += sum;
             scoredCount += scored;
-            // 应提交份数 = 成员数 × 作业份数，提交率 = 实交 / 应交
+            
             possibleTotal += members;
 
             Map<String, Object> item = new LinkedHashMap<>();
@@ -605,11 +605,11 @@ public class HomeworkController {
         return Result.ok(data);
     }
 
-    // ================================================================ 导出 CSV
+    
 
-    /**
-     * 导出作业数据。type=ledger 作业台账（一行一份作业）；type=score 成绩单（一行一位同学的提交）。
-     */
+    
+
+
     @Operation(summary = "导出作业数据")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
@@ -722,9 +722,9 @@ public class HomeworkController {
         writer.flush();
     }
 
-    // ================================================================ 学生端
+    
 
-    /** 学生能看到自己课堂的作业，以及自己的提交状态。 */
+    
     @Operation(summary = "查看学生作业列表")
     @PreAuthorize("hasAnyRole('student','admin')")
     @GetMapping("/student/list")
@@ -760,7 +760,7 @@ public class HomeworkController {
                 item.put("classroomId", classroom.getId());
                 item.put("classroomName", classroom.getName());
                 item.put("title", homework.getTitle());
-                // 给微信小程序学生端展示题干与选项（作业本质是一道 A-D 客观题）
+                
                 item.put("exerciseId", homework.getExerciseId());
                 item.put("questionTitle", homeworkExercise == null ? "" : homeworkExercise.getTitle());
                 item.put("options", homeworkExercise == null ? "" : homeworkExercise.getOptions());
@@ -787,10 +787,10 @@ public class HomeworkController {
         return Result.ok(data);
     }
 
-    /**
-     * 学生提交作业。服务端自动判分：与题目 answer 比对，对了给满分，错了给 0 分。
-     * 被打回（status=2）的记录允许覆盖重交。
-     */
+    
+
+
+
     @Operation(summary = "提交作业")
     @PreAuthorize("hasAnyRole('student','admin')")
     @PostMapping("/submit")
@@ -871,7 +871,7 @@ public class HomeworkController {
         return Result.ok(late ? "已提交（迟交，已记录）" : "提交成功，得分 " + score + " 分", data);
     }
 
-    // ================================================================ 私有工具
+    
 
     private List<Classroom> myClassrooms(Long teacherId) {
         QueryWrapper<Classroom> wrapper = new QueryWrapper<>();
@@ -880,7 +880,7 @@ public class HomeworkController {
         return classroomMapper.selectList(wrapper);
     }
 
-    /** 取自己名下的作业，不是自己的返回 null */
+    
     private Homework ownedHomework(Long id, HttpServletRequest request) {
         Homework homework = homeworkMapper.selectById(id);
         if (homework == null) {
@@ -915,7 +915,7 @@ public class HomeworkController {
         }
     }
 
-    /** 成员判定：在 classroom_member 里，或者课堂允许自由加入 */
+    
     private boolean isMember(Classroom classroom, Long userId) {
         try {
             Map<String, Object> row = jdbcTemplate.queryForMap(
@@ -925,12 +925,12 @@ public class HomeworkController {
                 return true;
             }
         } catch (Exception e) {
-            // 表还没建好时按自由加入处理，避免演示时直接报错
+            
         }
         return "free".equalsIgnoreCase(classroom.getJoinMode());
     }
 
-    /** 列表里的展示对象：作业本体 + 课堂名 + 提交统计 */
+    
     private Map<String, Object> toView(Homework row, Map<Long, Classroom> classroomById) {
         Classroom classroom = classroomById.get(row.getClassroomId());
         Exercise exercise = exerciseMapper.selectById(row.getExerciseId());
@@ -969,10 +969,10 @@ public class HomeworkController {
         return item;
     }
 
-    /**
-     * 把前端传来的时间字符串解析成 LocalDateTime。
-     * 支持的写法：2026-12-15 23:59:59 / 2026-12-15 23:59 / 2026-12-15T23:59 / 2026-12-15（按当天 0 点）。
-     */
+    
+
+
+
     private LocalDateTime parseTime(Object value) {
         String text = trim(value).replace('T', ' ');
         if (text.isEmpty()) {

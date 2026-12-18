@@ -21,7 +21,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 public class GradeController {
     private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    // answer 目前只关联题目。选批次时，按该批次包含的题目及其分值统计。
+    
     private static final String ATTEMPTS = """
             SELECT u.id AS student_id, u.username, COALESCE(u.real_name, u.username) AS real_name,
                    e.id AS exercise_id, e.title, a.choose_option, (a.choose_option = e.answer) AS correct,

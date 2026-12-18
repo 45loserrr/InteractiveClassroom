@@ -36,14 +36,14 @@ import org.springframework.security.access.prepost.PreAuthorize;
 @PreAuthorize("hasAnyRole('teacher','admin')")
 public class ScreenController {
 
-    @Autowired private ClassroomMapper classroomMapper;  // M2 课堂
-    @Autowired private UserMapper       userMapper;       // PM 用户
-    @Autowired private CheckinMapper    checkinMapper;    // M1 签到
-    @Autowired private ExerciseMapper   exerciseMapper;   // M2 题目
-    @Autowired private AnswerMapper     answerMapper;     // M4 答题
-    @Autowired private CompTeamMapper   compTeamMapper;   // M5 竞赛队伍
+    @Autowired private ClassroomMapper classroomMapper;  
+    @Autowired private UserMapper       userMapper;       
+    @Autowired private CheckinMapper    checkinMapper;    
+    @Autowired private ExerciseMapper   exerciseMapper;   
+    @Autowired private AnswerMapper     answerMapper;     
+    @Autowired private CompTeamMapper   compTeamMapper;   
 
-    // 一、大屏原有统计（保持原样，前端继续用）
+    
     @Operation(summary = "查看大屏统计")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/stats")
@@ -61,7 +61,7 @@ public class ScreenController {
 
         List<Exercise> exercises = exercisesOf(classroomId);
 
-        // 答题表没有 classroom_id，先拿题目 id 再 in 查
+        
         Map<Long, List<Answer>> answersByExercise = new HashMap<>();
         if (!exercises.isEmpty()) {
             List<Long> exerciseIds = exercises.stream().map(Exercise::getId).collect(Collectors.toList());
@@ -130,12 +130,12 @@ public class ScreenController {
         return Result.ok(data);
     }
 
-    // 二、竞赛队伍增删改查
+    
     @Operation(summary = "查询竞赛队伍排名")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/teams")
     public Result teams(@RequestParam Long classroomId) {
-        // 队员答对题数相加得到队伍得分
+        
         Map<Long, Integer> correctByStudent = correctCountByStudent(exercisesOf(classroomId));
         return Result.ok(sortedTeams(classroomId, correctByStudent, studentNames()));
     }
@@ -240,7 +240,7 @@ public class ScreenController {
                 .body(csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
-    // 三、内部小工具
+    
 
     private List<Exercise> exercisesOf(Long classroomId) {
         return exerciseMapper.selectList(

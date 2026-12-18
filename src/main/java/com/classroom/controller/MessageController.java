@@ -29,9 +29,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/**
- * 站内消息：我的消息、未读数、已读、删除；老师可发送消息（全员/指定学生）。
- */
+
+
+
 @RestController
 @RequestMapping("/api/message")
 @Tag(name = "站内消息", description = "消息收发、已读与删除")
@@ -140,7 +140,7 @@ public class MessageController {
         return Result.ok("已删除", null);
     }
 
-    /** 老师发送消息：{ title, content, toAllStudents: true } 或 { title, content, receiverIds: [2,3] } */
+    
     @Operation(summary = "发送站内消息")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/send")

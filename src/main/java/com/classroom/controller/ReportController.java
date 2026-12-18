@@ -28,7 +28,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/** M3：统计、预览并导出课堂签到与答题数据。 */
+
 @RestController
 @RequestMapping("/api/report")
 @Tag(name = "教学报表", description = "课堂数据汇总、明细、导出与自定义报表")
@@ -370,7 +370,7 @@ public class ReportController {
                     return id;
                 }
             } catch (NumberFormatException ignored) {
-                // 统一按接口契约返回错误信息。
+                
             }
         }
         throw new IllegalArgumentException("课堂 ID 不正确");
@@ -386,7 +386,7 @@ public class ReportController {
                 return time;
             }
         } catch (DateTimeParseException ignored) {
-            // 统一提示日期和时间格式。
+            
         }
         throw new IllegalArgumentException("签到" + label + "时间不正确，请使用 yyyy-MM-dd HH:mm:ss");
     }
@@ -437,7 +437,7 @@ public class ReportController {
 
         String safeValue = value;
         if (!safeValue.isEmpty() && "=+-@\t\r".indexOf(safeValue.charAt(0)) >= 0) {
-            // 防止 Excel 把用户输入解释为公式。
+            
             safeValue = "'" + safeValue;
         }
 

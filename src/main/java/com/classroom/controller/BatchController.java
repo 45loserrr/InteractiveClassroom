@@ -16,7 +16,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 
-/** 模块10 答题批次与出题：批次增删改查、抽题、导出、统计。 */
+
 @RestController
 @RequestMapping("/api/batch")
 @Tag(name = "答题批次", description = "答题批次、题目、统计与导出")
@@ -30,7 +30,7 @@ public class BatchController {
 
     private static final SimpleDateFormat FMT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 
-    /** 新建批次：{classroomId,name,startTime,duration,exerciseIds:[1,2]} */
+    
     @Operation(summary = "新建答题批次")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping
@@ -54,7 +54,7 @@ public class BatchController {
         return Result.ok(b);
     }
 
-    /** 从题库抽题入批次（也用于开考前增删题目） */
+    
     @Operation(summary = "保存批次题目")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PostMapping("/{id}/items")
@@ -84,7 +84,7 @@ public class BatchController {
         }
     }
 
-    /** 批次列表：?classroomId=1&sortBy=startTime|status */
+    
     @Operation(summary = "查询答题批次列表")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/list")
@@ -98,7 +98,7 @@ public class BatchController {
         return Result.ok(batchMapper.selectList(w));
     }
 
-    /** 批次详情：批次 + 题目（老师端带答案） */
+    
     @Operation(summary = "查看答题批次详情")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}")
@@ -127,7 +127,7 @@ public class BatchController {
         return Result.ok(data);
     }
 
-    /** 学生端拉题（不含答案） */
+    
     @Operation(summary = "获取批次题目")
     @PreAuthorize("hasAnyRole('teacher','student','admin')")
     @GetMapping("/{id}/questions")
@@ -147,7 +147,7 @@ public class BatchController {
         return Result.ok(qs);
     }
 
-    /** 延长时限 / 改状态：{duration:600,status:1} */
+    
     @Operation(summary = "修改答题批次")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @PutMapping("/{id}")
@@ -163,7 +163,7 @@ public class BatchController {
         return Result.ok("已保存");
     }
 
-    /** 删除未开始批次（status=0），连带删题目 */
+    
     @Transactional
     @Operation(summary = "删除答题批次")
     @PreAuthorize("hasAnyRole('teacher','admin')")
@@ -180,7 +180,7 @@ public class BatchController {
         return Result.ok("已删除");
     }
 
-    /** 统计：参与人数、平均分、逐题正确率 */
+    
     @Operation(summary = "查看批次答题统计")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}/stats")
@@ -207,7 +207,7 @@ public class BatchController {
         return Result.ok(data);
     }
 
-    /** 导出批次题目与答案 CSV（老师端） */
+    
     @Operation(summary = "导出批次题目")
     @PreAuthorize("hasAnyRole('teacher','admin')")
     @GetMapping("/{id}/export")

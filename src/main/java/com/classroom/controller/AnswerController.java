@@ -31,7 +31,7 @@ public class AnswerController {
     @Autowired
     private AnswerMapper answerMapper;
 
-    // M2 的题目 Mapper，只读不改
+    
     @Autowired
     private ExerciseMapper exerciseMapper;
 
@@ -46,18 +46,18 @@ public class AnswerController {
         if (exerciseId == null || studentId == null || choose.isEmpty()) {
             return Result.error("参数不完整");
         }
-        // 选项只能是 A/B/C/D，挡掉乱传的脏数据
+        
         if (!choose.matches("[ABCD]")) {
             return Result.error("选项只能是 A/B/C/D");
         }
 
-        // 1. 题目必须存在
+        
         Exercise exercise = exerciseMapper.selectById(exerciseId);
         if (exercise == null) {
             return Result.error("题目不存在");
         }
 
-        // 同一学生同一题/同一批次只允许答一次；课堂正式答题只与 batch_id 为空的行判重
+        
         QueryWrapper<Answer> wrapper = new QueryWrapper<>();
         wrapper.eq("exercise_id", exerciseId).eq("student_id", studentId);
         if (req.getBatchId() != null) {
@@ -70,11 +70,11 @@ public class AnswerController {
             return Result.error("你已经答过这题了");
         }
 
-        // 3. 后端判对错：拿题目的 answer 比对学生选的
+        
         String right = exercise.getAnswer();
         boolean correct = right != null && right.equalsIgnoreCase(choose);
 
-        // 4. 存答题记录
+        
         Answer answer = new Answer();
         answer.setBatchId(req.getBatchId());
         answer.setExerciseId(exerciseId);
@@ -82,7 +82,7 @@ public class AnswerController {
         answer.setChooseOption(choose);
         answerMapper.insert(answer);
 
-        // 5. 返回结果
+        
         Map<String, Object> data = new HashMap<>();
         data.put("correct", correct);
         data.put("rightAnswer", right);
@@ -98,18 +98,18 @@ public class AnswerController {
             return Result.error("参数错误");
         }
 
-        // 1. 查这个学生的所有答题记录
+        
         QueryWrapper<Answer> wrapper = new QueryWrapper<>();
         wrapper.eq("student_id", studentId).orderByAsc("id");
         List<Answer> answers = answerMapper.selectList(wrapper);
 
-        // 2. 逐条关联题目，取出题干/选项/正确答案，并判断对错
+        
         List<Map<String, Object>> list = new ArrayList<>();
         int correctCount = 0;
         for (Answer answer : answers) {
             Exercise exercise = exerciseMapper.selectById(answer.getExerciseId());
             if (exercise == null) {
-                continue; // 题目被删了就跳过
+                continue; 
             }
             String right = exercise.getAnswer();
             boolean correct = right != null && right.equalsIgnoreCase(answer.getChooseOption());
@@ -127,7 +127,7 @@ public class AnswerController {
             list.add(item);
         }
 
-        // 3. 正确率：答对数 / 总题数，保留 1 位小数（2/3 -> 66.7）
+        
         double rate = list.isEmpty() ? 0 : Math.round(correctCount * 1000.0 / list.size()) / 10.0;
 
         Map<String, Object> data = new HashMap<>();
@@ -146,12 +146,12 @@ public class AnswerController {
             return Result.error("参数错误");
         }
 
-        // 1. 查这个学生的所有答题记录
+        
         QueryWrapper<Answer> wrapper = new QueryWrapper<>();
         wrapper.eq("student_id", studentId).orderByAsc("id");
         List<Answer> answers = answerMapper.selectList(wrapper);
 
-        // 2. 逐条查题目：只留当前课堂、答错的；题目被删就跳过
+        
         List<Map<String, Object>> list = new ArrayList<>();
         for (Answer answer : answers) {
             Exercise exercise = exerciseMapper.selectById(answer.getExerciseId());
@@ -159,12 +159,12 @@ public class AnswerController {
                 continue;
             }
             if (!classroomId.equals(exercise.getClassroomId())) {
-                continue; // 只看当前课堂
+                continue; 
             }
             String right = exercise.getAnswer();
             boolean correct = right != null && right.equalsIgnoreCase(answer.getChooseOption());
             if (correct) {
-                continue; // 答对的不进错题本
+                continue; 
             }
 
             Map<String, Object> item = new HashMap<>();

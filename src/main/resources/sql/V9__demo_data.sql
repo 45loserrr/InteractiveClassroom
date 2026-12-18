@@ -1,4 +1,4 @@
--- 演示数据：3 个课堂、6 个学生、题目/签到/答题/作业/练习/批次/心情/消息/待办
+
 USE classroom;
 
 DELETE FROM answer;

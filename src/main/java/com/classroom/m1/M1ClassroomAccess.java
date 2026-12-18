@@ -27,7 +27,7 @@ public class M1ClassroomAccess {
         return classroom;
     }
 
-    /** 必须在事务内调用。同一课堂的名单和签到写入使用同一把行锁。 */
+    
     public Classroom lockOwned(Long classroomId, Long teacherId) {
         if (classroomId == null || checkins.lockClassroom(classroomId) == null) {
             throw new M1RequestException("课堂不存在或无权操作");
@@ -35,7 +35,7 @@ public class M1ClassroomAccess {
         return owned(classroomId, teacherId);
     }
 
-    /** 必须在事务内调用。 */
+    
     public Classroom lockByCode(String value) {
         String code = M1Support.trim(value).toUpperCase(Locale.ROOT);
         if (!code.matches("[A-Z0-9]{6}")) {

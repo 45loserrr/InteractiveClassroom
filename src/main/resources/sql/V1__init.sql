@@ -1,20 +1,20 @@
--- ============================================================
--- 移动互动课堂系统 初始化脚本（极简版）
--- 用法：mysql -u root -p < V1__init.sql
--- 说明：只有主键和普通索引，没有外键，方便大家各写各的
--- ============================================================
+
+
+
+
+
 
 CREATE DATABASE IF NOT EXISTS classroom DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE classroom;
 
--- 先删旧表，保证脚本可以重复执行
+
 DROP TABLE IF EXISTS `answer`;
 DROP TABLE IF EXISTS `exercise`;
 DROP TABLE IF EXISTS `checkin`;
 DROP TABLE IF EXISTS `classroom`;
 DROP TABLE IF EXISTS `user`;
 
--- 1. 用户表（PM 负责）
+
 CREATE TABLE `user` (
   `id`        BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
   `username`  VARCHAR(50)  NOT NULL COMMENT '登录账号',
@@ -25,7 +25,7 @@ CREATE TABLE `user` (
   KEY `idx_username` (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 
--- 2. 课堂表（M2 负责：建课）
+
 CREATE TABLE `classroom` (
   `id`         BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `code`       VARCHAR(20) NOT NULL COMMENT '课堂口令/邀请码，学生用它签到',
@@ -36,7 +36,7 @@ CREATE TABLE `classroom` (
   KEY `idx_teacher` (`teacher_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='课堂表';
 
--- 3. 签到表（M1 负责）
+
 CREATE TABLE `checkin` (
   `id`           BIGINT   NOT NULL AUTO_INCREMENT COMMENT '主键',
   `classroom_id` BIGINT   NOT NULL COMMENT '课堂 id',
@@ -47,7 +47,7 @@ CREATE TABLE `checkin` (
   KEY `idx_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='签到表';
 
--- 4. 题目表（M2 负责：发题）
+
 CREATE TABLE `exercise` (
   `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
   `classroom_id` BIGINT       NOT NULL COMMENT '课堂 id',
@@ -59,7 +59,7 @@ CREATE TABLE `exercise` (
   KEY `idx_classroom` (`classroom_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='题目表';
 
--- 5. 答题表（M4 负责）
+
 CREATE TABLE `answer` (
   `id`            BIGINT      NOT NULL AUTO_INCREMENT COMMENT '主键',
   `exercise_id`   BIGINT      NOT NULL COMMENT '题目 id',
@@ -70,10 +70,10 @@ CREATE TABLE `answer` (
   KEY `idx_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='答题表';
 
--- ============================================================
--- 初始账号：密码全部是 123456（明文）
--- 1 个老师 + 3 个学生
--- ============================================================
+
+
+
+
 INSERT INTO `user` (`id`, `username`, `password`, `role`, `real_name`) VALUES
 (1, 'teacher', '123456', 'teacher', '王老师'),
 (2, 'stu01',   '123456', 'student', '张三'),
